@@ -1,0 +1,941 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserStatus {
+  PENDING
+  ACTIVE
+  SUSPENDED
+  REJECTED
+}
+
+enum RegistrationIntent {
+  COMPANY_MANAGER
+  AUDITOR
+}
+
+enum PersonType {
+  NATURAL
+  LEGAL
+}
+
+enum EmployeeRegistrationStatus {
+  DRAFT
+  FINALIZED
+}
+
+enum EmploymentStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum HealthConditionStatus {
+  NO
+  YES
+  PREFER_NOT_TO_SAY
+}
+
+enum AuditStatus {
+  DRAFT
+  IN_PROGRESS
+  IN_REVIEW
+  FINALIZED
+  REOPENED
+  CANCELED
+}
+
+enum AnswerStatus {
+  PENDING
+  COMPLIES
+  NON_COMPLIES
+  NOT_APPLICABLE
+}
+
+enum ReviewStatus {
+  PENDING
+  APPROVED
+  RETURNED
+}
+
+enum ApplicabilityMode {
+  MANUAL_EVALUATION
+  AUTO_NOT_APPLICABLE
+  EXCLUDED
+}
+
+enum AuditRating {
+  CRITICAL
+  MODERATELY_ACCEPTABLE
+  ACCEPTABLE
+}
+
+enum ResponseAuthorRole {
+  AUDITOR
+  SUPERVISOR
+  PLATFORM_ADMIN
+}
+
+enum AuditAssignmentRole {
+  LEAD_AUDITOR
+}
+
+enum NormVersionStatus {
+  DRAFT
+  ACTIVE
+  RETIRED
+}
+
+model User {
+  id                 String              @id @default(uuid()) @db.Uuid
+  firstName          String              @map("first_name") @db.VarChar(80)
+  lastName           String              @map("last_name") @db.VarChar(80)
+  email              String              @db.VarChar(255)
+  emailNormalized    String              @unique(map: "users_email_normalized_key") @map("email_normalized") @db.VarChar(255)
+  passwordHash       String              @map("password_hash") @db.VarChar(255)
+  registrationIntent RegistrationIntent? @map("registration_intent")
+  status             UserStatus          @default(PENDING)
+  lastLoginAt        DateTime?           @map("last_login_at") @db.Timestamptz(3)
+  rowVersion         Int                 @default(1) @map("row_version")
+  createdAt          DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt          DateTime?           @map("deleted_at") @db.Timestamptz(3)
+
+  profile                    UserProfile?
+  sessions                   UserSession[]
+  roleAssignments            UserRoleAssignment[] @relation("AssignmentUser")
+  roleAssignmentsGranted     UserRoleAssignment[] @relation("AssignmentGrantedBy")
+  companiesCreated           Company[] @relation("CompanyCreatedBy")
+  employeesCreated           Employee[] @relation("EmployeeCreatedBy")
+  employeesFinalized         Employee[] @relation("EmployeeFinalizedBy")
+  employeeStatusChanges      EmployeeStatusHistory[]
+  employeeChangeSets         EmployeeChangeSet[]
+  filesUploaded              File[]
+  employeeDocumentsUploaded  EmployeeDocument[] @relation("EmployeeDocumentUploadedBy")
+  employeeDocumentsArchived  EmployeeDocument[] @relation("EmployeeDocumentArchivedBy")
+  documentGrantsReceived     EmployeeDocumentAccessGrant[] @relation("DocumentGrantAuditor")
+  documentGrantsGranted      EmployeeDocumentAccessGrant[] @relation("DocumentGrantGrantedBy")
+  documentGrantsRevoked      EmployeeDocumentAccessGrant[] @relation("DocumentGrantRevokedBy")
+  auditsSupervised           Audit[] @relation("AuditSupervisor")
+  auditsCreated              Audit[] @relation("AuditCreatedBy")
+  auditAssignments           AuditAssignment[] @relation("AuditAssignmentUser")
+  auditAssignmentsGranted    AuditAssignment[] @relation("AuditAssignmentGrantedBy")
+  auditAssignmentsRevoked    AuditAssignment[] @relation("AuditAssignmentRevokedBy")
+  responses                  AuditItemResponse[]
+  reviews                    AuditItemReview[]
+  evidencesUploaded          AuditEvidence[] @relation("AuditEvidenceUploadedBy")
+  evidencesArchived          AuditEvidence[] @relation("AuditEvidenceArchivedBy")
+  auditStatusChanges         AuditStatusHistory[]
+  auditLogs                  AuditLog[]
+
+  @@index([status, deletedAt], map: "users_status_deleted_at_idx")
+  @@map("users")
+}
+
+model UserProfile {
+  id             String   @id @default(uuid()) @db.Uuid
+  userId         String   @unique(map: "user_profiles_user_id_key") @map("user_id") @db.Uuid
+  phone          String?  @db.VarChar(30)
+  profession     String?  @db.VarChar(150)
+  jobTitle       String?  @map("job_title") @db.VarChar(150)
+  professionalId String?  @map("professional_id") @db.VarChar(100)
+  avatarFileId   String?  @unique(map: "user_profiles_avatar_file_id_key") @map("avatar_file_id") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user       User  @relation(fields: [userId], references: [id], onDelete: Restrict)
+  avatarFile File? @relation("UserAvatar", fields: [avatarFileId], references: [id], onDelete: SetNull)
+
+  @@map("user_profiles")
+}
+
+model UserSession {
+  id               String    @id @default(uuid()) @db.Uuid
+  userId           String    @map("user_id") @db.Uuid
+  refreshTokenHash String    @unique(map: "user_sessions_refresh_token_hash_key") @map("refresh_token_hash") @db.VarChar(255)
+  expiresAt        DateTime  @map("expires_at") @db.Timestamptz(3)
+  revokedAt        DateTime? @map("revoked_at") @db.Timestamptz(3)
+  ipHash           String?   @map("ip_hash") @db.VarChar(128)
+  userAgent        String?   @map("user_agent") @db.VarChar(500)
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([userId, revokedAt, expiresAt], map: "user_sessions_active_lookup_idx")
+  @@map("user_sessions")
+}
+
+model Role {
+  id          String   @id @default(uuid()) @db.Uuid
+  code        String   @unique(map: "roles_code_key") @db.VarChar(60)
+  name        String   @db.VarChar(100)
+  description String?  @db.Text
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  permissions RolePermission[]
+  assignments UserRoleAssignment[]
+
+  @@map("roles")
+}
+
+model Permission {
+  id          String   @id @default(uuid()) @db.Uuid
+  code        String   @unique(map: "permissions_code_key") @db.VarChar(100)
+  name        String   @db.VarChar(120)
+  description String?  @db.Text
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  roles RolePermission[]
+
+  @@map("permissions")
+}
+
+model RolePermission {
+  roleId       String   @map("role_id") @db.Uuid
+  permissionId String   @map("permission_id") @db.Uuid
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  role       Role       @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Restrict)
+
+  @@id([roleId, permissionId])
+  @@map("role_permissions")
+}
+
+model UserRoleAssignment {
+  id         String    @id @default(uuid()) @db.Uuid
+  userId     String    @map("user_id") @db.Uuid
+  roleId     String    @map("role_id") @db.Uuid
+  companyId  String?   @map("company_id") @db.Uuid
+  assignedBy String?   @map("assigned_by") @db.Uuid
+  assignedAt DateTime  @default(now()) @map("assigned_at") @db.Timestamptz(3)
+  active     Boolean   @default(true)
+  revokedAt  DateTime? @map("revoked_at") @db.Timestamptz(3)
+
+  user      User     @relation("AssignmentUser", fields: [userId], references: [id], onDelete: Restrict)
+  role      Role     @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  company   Company? @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  grantedBy User?    @relation("AssignmentGrantedBy", fields: [assignedBy], references: [id], onDelete: SetNull)
+
+  @@index([userId, active], map: "user_role_assignments_user_active_idx")
+  @@index([companyId, roleId, active], map: "user_role_assignments_scope_idx")
+  @@map("user_role_assignments")
+}
+
+model Company {
+  id                   String     @id @default(uuid()) @db.Uuid
+  legalName            String     @map("legal_name") @db.VarChar(200)
+  tradeName            String?    @map("trade_name") @db.VarChar(200)
+  personType           PersonType @map("person_type")
+  documentType         String     @map("document_type") @db.VarChar(50)
+  documentNumber       String     @map("document_number") @db.VarChar(50)
+  documentNormalized   String     @unique(map: "companies_document_normalized_key") @map("document_normalized") @db.VarChar(50)
+  taxRegime            String?    @map("tax_regime") @db.VarChar(100)
+  legalRepresentative  String     @map("legal_representative") @db.VarChar(200)
+  sgsstResponsible     String     @map("sgsst_responsible") @db.VarChar(200)
+  sgsstEmail           String     @map("sgsst_email") @db.VarChar(255)
+  companyEmail         String     @map("company_email") @db.VarChar(255)
+  phone                String     @db.VarChar(30)
+  declaredWorkerCount  Int        @map("declared_worker_count")
+  riskClass            Int        @map("risk_class") @db.SmallInt
+  ciiuCode             String     @map("ciiu_code") @db.VarChar(20)
+  economicActivity     String     @map("economic_activity") @db.Text
+  department           String     @db.VarChar(100)
+  city                 String     @db.VarChar(100)
+  address              String     @db.VarChar(250)
+  website              String?    @db.VarChar(255)
+  logoFileId           String?    @unique(map: "companies_logo_file_id_key") @map("logo_file_id") @db.Uuid
+  auditLimitPerYear    Int?       @map("audit_limit_per_year")
+  active               Boolean    @default(true)
+  rowVersion           Int        @default(1) @map("row_version")
+  createdBy            String     @map("created_by") @db.Uuid
+  createdAt            DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt            DateTime?  @map("deleted_at") @db.Timestamptz(3)
+
+  logoFile              File? @relation("CompanyLogo", fields: [logoFileId], references: [id], onDelete: SetNull)
+  creator               User @relation("CompanyCreatedBy", fields: [createdBy], references: [id], onDelete: Restrict)
+  roleAssignments       UserRoleAssignment[]
+  workCenters           CompanyWorkCenter[]
+  positions             CompanyPosition[]
+  costCenters           CompanyCostCenter[]
+  employees             Employee[]
+  employeeDocuments     EmployeeDocument[]
+  documentAccessGrants  EmployeeDocumentAccessGrant[]
+  audits                Audit[]
+  auditEvidences        AuditEvidence[]
+  auditLogs             AuditLog[]
+
+  @@index([active, deletedAt], map: "companies_active_deleted_at_idx")
+  @@index([legalName], map: "companies_legal_name_idx")
+  @@map("companies")
+}
+
+model CompanyWorkCenter {
+  id        String    @id @default(uuid()) @db.Uuid
+  companyId String    @map("company_id") @db.Uuid
+  name      String    @db.VarChar(150)
+  address   String?   @db.VarChar(250)
+  city      String?   @db.VarChar(100)
+  active    Boolean   @default(true)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(3)
+
+  company   Company    @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  employees Employee[]
+
+  @@unique([companyId, name], map: "company_work_centers_company_name_key")
+  @@index([companyId, active], map: "company_work_centers_company_active_idx")
+  @@map("company_work_centers")
+}
+
+model CompanyPosition {
+  id          String    @id @default(uuid()) @db.Uuid
+  companyId   String    @map("company_id") @db.Uuid
+  name        String    @db.VarChar(150)
+  description String?   @db.Text
+  riskLevel   Int?      @map("risk_level") @db.SmallInt
+  active      Boolean   @default(true)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt   DateTime? @map("deleted_at") @db.Timestamptz(3)
+
+  company   Company    @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  employees Employee[]
+
+  @@unique([companyId, name], map: "company_positions_company_name_key")
+  @@index([companyId, active], map: "company_positions_company_active_idx")
+  @@map("company_positions")
+}
+
+model CompanyCostCenter {
+  id        String    @id @default(uuid()) @db.Uuid
+  companyId String    @map("company_id") @db.Uuid
+  code      String    @db.VarChar(50)
+  name      String    @db.VarChar(150)
+  active    Boolean   @default(true)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(3)
+
+  company   Company    @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  employees Employee[]
+
+  @@unique([companyId, code], map: "company_cost_centers_company_code_key")
+  @@index([companyId, active], map: "company_cost_centers_company_active_idx")
+  @@map("company_cost_centers")
+}
+
+model Employee {
+  id                       String                     @id @default(uuid()) @db.Uuid
+  companyId                String                     @map("company_id") @db.Uuid
+  documentType             String                     @map("document_type") @db.VarChar(40)
+  documentNumber           String                     @map("document_number") @db.VarChar(50)
+  documentNormalized       String                     @map("document_normalized") @db.VarChar(50)
+  firstNames               String                     @map("first_names") @db.VarChar(150)
+  lastNames                String                     @map("last_names") @db.VarChar(150)
+  birthDate                DateTime                   @map("birth_date") @db.Date
+  gender                   String                     @db.VarChar(30)
+  bloodType                String?                    @map("blood_type") @db.VarChar(10)
+  educationLevel           String?                    @map("education_level") @db.VarChar(100)
+  photoFileId              String?                    @unique(map: "employees_photo_file_id_key") @map("photo_file_id") @db.Uuid
+  hireDate                 DateTime                   @map("hire_date") @db.Date
+  terminationDate          DateTime?                  @map("termination_date") @db.Date
+  contractType             String                     @map("contract_type") @db.VarChar(100)
+  positionId               String?                    @map("position_id") @db.Uuid
+  occupation               String                     @db.VarChar(150)
+  profession               String?                    @db.VarChar(150)
+  workCenterId             String                     @map("work_center_id") @db.Uuid
+  costCenterId             String?                    @map("cost_center_id") @db.Uuid
+  salaryIbc                Decimal?                   @map("salary_ibc") @db.Decimal(14, 2)
+  jobRiskLevel             Int?                       @map("job_risk_level") @db.SmallInt
+  eps                      String                     @db.VarChar(150)
+  arl                      String                     @db.VarChar(150)
+  pensionFund              String                     @map("pension_fund") @db.VarChar(150)
+  compensationFund         String?                    @map("compensation_fund") @db.VarChar(150)
+  phone                    String?                    @db.VarChar(30)
+  email                    String?                    @db.VarChar(255)
+  address                  String?                    @db.VarChar(250)
+  department               String?                    @db.VarChar(100)
+  city                     String?                    @db.VarChar(100)
+  emergencyContactName     String?                    @map("emergency_contact_name") @db.VarChar(150)
+  emergencyContactPhone    String?                    @map("emergency_contact_phone") @db.VarChar(30)
+  emergencyRelationship    String?                    @map("emergency_relationship") @db.VarChar(100)
+  registrationStatus       EmployeeRegistrationStatus @default(DRAFT) @map("registration_status")
+  employmentStatus         EmploymentStatus           @default(ACTIVE) @map("employment_status")
+  createdBy                String                     @map("created_by") @db.Uuid
+  finalizedBy              String?                    @map("finalized_by") @db.Uuid
+  finalizedAt              DateTime?                  @map("finalized_at") @db.Timestamptz(3)
+  rowVersion               Int                        @default(1) @map("row_version")
+  createdAt                DateTime                   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt                DateTime                   @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt                DateTime?                  @map("deleted_at") @db.Timestamptz(3)
+
+  company        Company            @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  photoFile      File?              @relation("EmployeePhoto", fields: [photoFileId], references: [id], onDelete: SetNull)
+  position       CompanyPosition?   @relation(fields: [positionId], references: [id], onDelete: Restrict)
+  workCenter     CompanyWorkCenter  @relation(fields: [workCenterId], references: [id], onDelete: Restrict)
+  costCenter     CompanyCostCenter? @relation(fields: [costCenterId], references: [id], onDelete: Restrict)
+  creator        User               @relation("EmployeeCreatedBy", fields: [createdBy], references: [id], onDelete: Restrict)
+  finalizer      User?              @relation("EmployeeFinalizedBy", fields: [finalizedBy], references: [id], onDelete: SetNull)
+  privateHealth  EmployeePrivateHealth?
+  statusHistory EmployeeStatusHistory[]
+  changeSets     EmployeeChangeSet[]
+  documents      EmployeeDocument[]
+
+  @@unique([companyId, documentType, documentNormalized], map: "employees_company_document_key")
+  @@index([companyId, employmentStatus, deletedAt], map: "employees_company_status_idx")
+  @@index([companyId, lastNames, firstNames], map: "employees_company_name_idx")
+  @@index([positionId], map: "employees_position_id_idx")
+  @@index([workCenterId], map: "employees_work_center_id_idx")
+  @@map("employees")
+}
+
+model EmployeePrivateHealth {
+  id                    String                @id @default(uuid()) @db.Uuid
+  employeeId            String                @unique(map: "employee_private_health_employee_id_key") @map("employee_id") @db.Uuid
+  conditionReportStatus HealthConditionStatus @map("condition_report_status")
+  conditionCiphertext   Bytes?                @map("condition_ciphertext") @db.ByteA
+  conditionNonce        Bytes?                @map("condition_nonce") @db.ByteA
+  encryptionKeyVersion Int?                  @map("encryption_key_version") @db.SmallInt
+  rowVersion            Int                   @default(1) @map("row_version")
+  createdAt             DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime              @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+
+  @@map("employee_private_health")
+}
+
+model EmployeeStatusHistory {
+  id            String           @id @default(uuid()) @db.Uuid
+  employeeId    String           @map("employee_id") @db.Uuid
+  fromStatus    EmploymentStatus @map("from_status")
+  toStatus      EmploymentStatus @map("to_status")
+  reason        String           @db.Text
+  effectiveDate DateTime         @map("effective_date") @db.Date
+  changedBy     String           @map("changed_by") @db.Uuid
+  createdAt     DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+  actor    User     @relation(fields: [changedBy], references: [id], onDelete: Restrict)
+
+  @@index([employeeId, createdAt], map: "employee_status_history_employee_created_idx")
+  @@map("employee_status_history")
+}
+
+model EmployeeChangeSet {
+  id         String   @id @default(uuid()) @db.Uuid
+  employeeId String   @map("employee_id") @db.Uuid
+  changedBy  String   @map("changed_by") @db.Uuid
+  reason     String   @db.Text
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  employee Employee             @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+  actor    User                 @relation(fields: [changedBy], references: [id], onDelete: Restrict)
+  fields   EmployeeChangeField[]
+
+  @@index([employeeId, createdAt], map: "employee_change_sets_employee_created_idx")
+  @@map("employee_change_sets")
+}
+
+model EmployeeChangeField {
+  id          String   @id @default(uuid()) @db.Uuid
+  changeSetId String   @map("change_set_id") @db.Uuid
+  fieldName   String   @map("field_name") @db.VarChar(100)
+  oldValue    Json?    @map("old_value") @db.JsonB
+  newValue    Json?    @map("new_value") @db.JsonB
+  sensitive   Boolean  @default(false)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  changeSet EmployeeChangeSet @relation(fields: [changeSetId], references: [id], onDelete: Restrict)
+
+  @@index([changeSetId], map: "employee_change_fields_change_set_id_idx")
+  @@map("employee_change_fields")
+}
+
+model File {
+  id           String   @id @default(uuid()) @db.Uuid
+  originalName String   @map("original_name") @db.VarChar(255)
+  storageKey   String   @unique(map: "files_storage_key_key") @map("storage_key") @db.VarChar(500)
+  mimeType     String   @map("mime_type") @db.VarChar(150)
+  sizeBytes    BigInt   @map("size_bytes")
+  sha256       String   @db.VarChar(64)
+  uploadedBy   String   @map("uploaded_by") @db.Uuid
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  uploader          User               @relation(fields: [uploadedBy], references: [id], onDelete: Restrict)
+  userAvatar        UserProfile?       @relation("UserAvatar")
+  companyLogo       Company?           @relation("CompanyLogo")
+  employeePhoto     Employee?          @relation("EmployeePhoto")
+  employeeDocument  EmployeeDocument?
+  auditEvidence     AuditEvidence?
+
+  @@index([sha256], map: "files_sha256_idx")
+  @@map("files")
+}
+
+model EmployeeDocument {
+  id            String    @id @default(uuid()) @db.Uuid
+  companyId     String    @map("company_id") @db.Uuid
+  employeeId    String    @map("employee_id") @db.Uuid
+  fileId        String    @unique(map: "employee_documents_file_id_key") @map("file_id") @db.Uuid
+  category      String    @db.VarChar(100)
+  description   String?   @db.Text
+  documentDate  DateTime? @map("document_date") @db.Date
+  expirationDate DateTime? @map("expiration_date") @db.Date
+  uploadedBy    String    @map("uploaded_by") @db.Uuid
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  archivedAt    DateTime? @map("archived_at") @db.Timestamptz(3)
+  archivedBy    String?   @map("archived_by") @db.Uuid
+  archiveReason String?   @map("archive_reason") @db.Text
+
+  company      Company  @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  employee     Employee @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+  file         File     @relation(fields: [fileId], references: [id], onDelete: Restrict)
+  uploader     User     @relation("EmployeeDocumentUploadedBy", fields: [uploadedBy], references: [id], onDelete: Restrict)
+  archivedByUser User?  @relation("EmployeeDocumentArchivedBy", fields: [archivedBy], references: [id], onDelete: SetNull)
+  accessGrants EmployeeDocumentAccessGrant[]
+
+  @@index([employeeId, archivedAt], map: "employee_documents_employee_archived_idx")
+  @@index([companyId, expirationDate], map: "employee_documents_company_expiration_idx")
+  @@map("employee_documents")
+}
+
+model EmployeeDocumentAccessGrant {
+  id            String    @id @default(uuid()) @db.Uuid
+  documentId    String    @map("document_id") @db.Uuid
+  auditorUserId String    @map("auditor_user_id") @db.Uuid
+  companyId     String    @map("company_id") @db.Uuid
+  grantedBy     String    @map("granted_by") @db.Uuid
+  reason        String    @db.Text
+  validFrom     DateTime  @default(now()) @map("valid_from") @db.Timestamptz(3)
+  validUntil    DateTime? @map("valid_until") @db.Timestamptz(3)
+  revokedAt     DateTime? @map("revoked_at") @db.Timestamptz(3)
+  revokedBy     String?   @map("revoked_by") @db.Uuid
+  revokeReason  String?   @map("revoke_reason") @db.Text
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  document  EmployeeDocument @relation(fields: [documentId], references: [id], onDelete: Restrict)
+  auditor   User             @relation("DocumentGrantAuditor", fields: [auditorUserId], references: [id], onDelete: Restrict)
+  company   Company          @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  grantor   User             @relation("DocumentGrantGrantedBy", fields: [grantedBy], references: [id], onDelete: Restrict)
+  revoker   User?            @relation("DocumentGrantRevokedBy", fields: [revokedBy], references: [id], onDelete: SetNull)
+
+  @@index([documentId, auditorUserId, revokedAt], map: "document_access_grants_lookup_idx")
+  @@index([companyId, auditorUserId], map: "document_access_grants_company_auditor_idx")
+  @@map("employee_document_access_grants")
+}
+
+model Norm {
+  id          String    @id @default(uuid()) @db.Uuid
+  code        String    @unique(map: "norms_code_key") @db.VarChar(80)
+  name        String    @db.VarChar(250)
+  description String?   @db.Text
+  active      Boolean   @default(true)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt   DateTime? @map("deleted_at") @db.Timestamptz(3)
+
+  versions NormVersion[]
+
+  @@map("norms")
+}
+
+model NormVersion {
+  id          String            @id @default(uuid()) @db.Uuid
+  normId      String            @map("norm_id") @db.Uuid
+  versionCode String            @map("version_code") @db.VarChar(80)
+  name        String            @db.VarChar(250)
+  validFrom   DateTime?         @map("valid_from") @db.Date
+  validUntil  DateTime?         @map("valid_until") @db.Date
+  status      NormVersionStatus @default(DRAFT)
+  createdAt   DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  norm                  Norm                   @relation(fields: [normId], references: [id], onDelete: Restrict)
+  phvaCycles            PhvaCycle[]
+  sections              NormSection[]
+  items                 NormItem[]
+  applicabilityProfiles ApplicabilityProfile[]
+  audits                Audit[]
+
+  @@unique([normId, versionCode], map: "norm_versions_norm_version_code_key")
+  @@index([status, validFrom, validUntil], map: "norm_versions_status_validity_idx")
+  @@map("norm_versions")
+}
+
+model PhvaCycle {
+  id              String   @id @default(uuid()) @db.Uuid
+  normVersionId   String   @map("norm_version_id") @db.Uuid
+  code            String   @db.VarChar(10)
+  name            String   @db.VarChar(50)
+  sortOrder       Int      @map("sort_order")
+  referenceWeight Decimal  @map("reference_weight") @db.Decimal(6, 2)
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  normVersion NormVersion   @relation(fields: [normVersionId], references: [id], onDelete: Restrict)
+  sections    NormSection[]
+  items       NormItem[]
+
+  @@unique([normVersionId, code], map: "phva_cycles_version_code_key")
+  @@unique([normVersionId, sortOrder], map: "phva_cycles_version_sort_key")
+  @@map("phva_cycles")
+}
+
+model NormSection {
+  id            String    @id @default(uuid()) @db.Uuid
+  normVersionId String    @map("norm_version_id") @db.Uuid
+  phvaCycleId   String    @map("phva_cycle_id") @db.Uuid
+  parentId      String?   @map("parent_id") @db.Uuid
+  code          String    @db.VarChar(40)
+  name          String    @db.VarChar(250)
+  sectionType   String?   @map("section_type") @db.VarChar(50)
+  sortOrder     Int       @map("sort_order")
+  active        Boolean   @default(true)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  normVersion NormVersion  @relation(fields: [normVersionId], references: [id], onDelete: Restrict)
+  phvaCycle   PhvaCycle    @relation(fields: [phvaCycleId], references: [id], onDelete: Restrict)
+  parent      NormSection? @relation("NormSectionTree", fields: [parentId], references: [id], onDelete: Restrict)
+  children    NormSection[] @relation("NormSectionTree")
+  items       NormItem[]
+
+  @@unique([normVersionId, code], map: "norm_sections_version_code_key")
+  @@index([parentId, sortOrder], map: "norm_sections_parent_sort_idx")
+  @@index([phvaCycleId, sortOrder], map: "norm_sections_cycle_sort_idx")
+  @@map("norm_sections")
+}
+
+model NormItem {
+  id               String   @id @default(uuid()) @db.Uuid
+  normVersionId    String   @map("norm_version_id") @db.Uuid
+  phvaCycleId      String   @map("phva_cycle_id") @db.Uuid
+  sectionId        String   @map("section_id") @db.Uuid
+  numeral          String   @db.VarChar(40)
+  title             String   @db.VarChar(500)
+  criterion         String?  @db.Text
+  verificationMode  String?  @map("verification_mode") @db.Text
+  baseWeight        Decimal  @map("base_weight") @db.Decimal(6, 2)
+  sortOrder         Int      @map("sort_order")
+  mandatory         Boolean  @default(true)
+  active            Boolean  @default(true)
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  normVersion       NormVersion                @relation(fields: [normVersionId], references: [id], onDelete: Restrict)
+  phvaCycle         PhvaCycle                  @relation(fields: [phvaCycleId], references: [id], onDelete: Restrict)
+  section           NormSection                @relation(fields: [sectionId], references: [id], onDelete: Restrict)
+  profileItems      ApplicabilityProfileItem[]
+  auditItems        AuditItem[]
+
+  @@unique([normVersionId, numeral], map: "norm_items_version_numeral_key")
+  @@index([sectionId, sortOrder], map: "norm_items_section_sort_idx")
+  @@map("norm_items")
+}
+
+model ApplicabilityProfile {
+  id            String   @id @default(uuid()) @db.Uuid
+  normVersionId String   @map("norm_version_id") @db.Uuid
+  code          String   @db.VarChar(50)
+  name          String   @db.VarChar(150)
+  description   String?  @db.Text
+  active        Boolean  @default(true)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  normVersion NormVersion                @relation(fields: [normVersionId], references: [id], onDelete: Restrict)
+  rules       ApplicabilityRule[]
+  items       ApplicabilityProfileItem[]
+  audits      Audit[]
+
+  @@unique([normVersionId, code], map: "applicability_profiles_version_code_key")
+  @@map("applicability_profiles")
+}
+
+model ApplicabilityRule {
+  id         String   @id @default(uuid()) @db.Uuid
+  profileId  String   @map("profile_id") @db.Uuid
+  minWorkers Int      @map("min_workers")
+  maxWorkers Int?     @map("max_workers")
+  minRisk    Int      @map("min_risk") @db.SmallInt
+  maxRisk    Int      @map("max_risk") @db.SmallInt
+  priority   Int      @default(0)
+  active     Boolean  @default(true)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  profile ApplicabilityProfile @relation(fields: [profileId], references: [id], onDelete: Restrict)
+
+  @@index([active, priority], map: "applicability_rules_active_priority_idx")
+  @@index([minWorkers, maxWorkers, minRisk, maxRisk], map: "applicability_rules_ranges_idx")
+  @@map("applicability_rules")
+}
+
+model ApplicabilityProfileItem {
+  id                   String              @id @default(uuid()) @db.Uuid
+  profileId            String              @map("profile_id") @db.Uuid
+  normItemId           String              @map("norm_item_id") @db.Uuid
+  mode                 ApplicabilityMode
+  visibleInUi          Boolean             @default(true) @map("visible_in_ui")
+  weightOverride       Decimal?            @map("weight_override") @db.Decimal(6, 2)
+  criterionOverride    String?             @map("criterion_override") @db.Text
+  verificationOverride String?             @map("verification_override") @db.Text
+  sortOrder            Int                 @map("sort_order")
+  createdAt            DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  profile  ApplicabilityProfile @relation(fields: [profileId], references: [id], onDelete: Restrict)
+  normItem NormItem             @relation(fields: [normItemId], references: [id], onDelete: Restrict)
+
+  @@unique([profileId, normItemId], map: "applicability_profile_items_profile_item_key")
+  @@index([profileId, mode, visibleInUi, sortOrder], map: "applicability_profile_items_render_idx")
+  @@map("applicability_profile_items")
+}
+
+model Audit {
+  id                     String                @id @default(uuid()) @db.Uuid
+  companyId              String                @map("company_id") @db.Uuid
+  normVersionId          String                @map("norm_version_id") @db.Uuid
+  applicabilityProfileId String                @map("applicability_profile_id") @db.Uuid
+  code                   String                @db.VarChar(80)
+  name                   String                @db.VarChar(250)
+  period                 Int
+  area                   String?               @db.VarChar(200)
+  objective              String?               @db.Text
+  scope                  String?               @db.Text
+  initialNotes           String?               @map("initial_notes") @db.Text
+  startDate              DateTime              @map("start_date") @db.Date
+  plannedEndDate         DateTime?             @map("planned_end_date") @db.Date
+  finishedAt             DateTime?             @map("finished_at") @db.Timestamptz(3)
+  status                 AuditStatus           @default(DRAFT)
+  supervisorId           String                @map("supervisor_id") @db.Uuid
+  createdBy              String                @map("created_by") @db.Uuid
+  declaredWorkersSnapshot Int                  @map("declared_workers_snapshot")
+  riskClassSnapshot      Int                   @map("risk_class_snapshot") @db.SmallInt
+  companySnapshot        Json                  @map("company_snapshot") @db.JsonB
+  scoreTotal             Decimal               @default(0) @map("score_total") @db.Decimal(6, 2)
+  scorePlanear           Decimal               @default(0) @map("score_planear") @db.Decimal(6, 2)
+  scoreHacer             Decimal               @default(0) @map("score_hacer") @db.Decimal(6, 2)
+  scoreVerificar         Decimal               @default(0) @map("score_verificar") @db.Decimal(6, 2)
+  scoreActuar            Decimal               @default(0) @map("score_actuar") @db.Decimal(6, 2)
+  rating                 AuditRating?
+  rowVersion             Int                   @default(1) @map("row_version")
+  createdAt              DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt              DateTime              @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt              DateTime?             @map("deleted_at") @db.Timestamptz(3)
+
+  company              Company                 @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  normVersion          NormVersion             @relation(fields: [normVersionId], references: [id], onDelete: Restrict)
+  applicabilityProfile ApplicabilityProfile    @relation(fields: [applicabilityProfileId], references: [id], onDelete: Restrict)
+  supervisor           User                    @relation("AuditSupervisor", fields: [supervisorId], references: [id], onDelete: Restrict)
+  creator              User                    @relation("AuditCreatedBy", fields: [createdBy], references: [id], onDelete: Restrict)
+  assignments          AuditAssignment[]
+  items                AuditItem[]
+  statusHistory        AuditStatusHistory[]
+
+  @@unique([companyId, code], map: "audits_company_code_key")
+  @@index([companyId, status, period], map: "audits_company_status_period_idx")
+  @@index([supervisorId, status], map: "audits_supervisor_status_idx")
+  @@map("audits")
+}
+
+model AuditAssignment {
+  id             String              @id @default(uuid()) @db.Uuid
+  auditId        String              @map("audit_id") @db.Uuid
+  userId         String              @map("user_id") @db.Uuid
+  assignmentRole AuditAssignmentRole @default(LEAD_AUDITOR) @map("assignment_role")
+  assignedBy     String              @map("assigned_by") @db.Uuid
+  assignedAt     DateTime            @default(now()) @map("assigned_at") @db.Timestamptz(3)
+  active         Boolean             @default(true)
+  revokedAt      DateTime?           @map("revoked_at") @db.Timestamptz(3)
+  revokedBy      String?             @map("revoked_by") @db.Uuid
+  revokeReason   String?             @map("revoke_reason") @db.Text
+
+  audit     Audit @relation(fields: [auditId], references: [id], onDelete: Restrict)
+  user      User  @relation("AuditAssignmentUser", fields: [userId], references: [id], onDelete: Restrict)
+  grantor   User  @relation("AuditAssignmentGrantedBy", fields: [assignedBy], references: [id], onDelete: Restrict)
+  revoker   User? @relation("AuditAssignmentRevokedBy", fields: [revokedBy], references: [id], onDelete: SetNull)
+
+  @@index([auditId, active], map: "audit_assignments_audit_active_idx")
+  @@index([userId, active], map: "audit_assignments_user_active_idx")
+  @@map("audit_assignments")
+}
+
+model AuditItem {
+  id                       String              @id @default(uuid()) @db.Uuid
+  auditId                  String              @map("audit_id") @db.Uuid
+  sourceNormItemId         String              @map("source_norm_item_id") @db.Uuid
+  phvaCodeSnapshot         String              @map("phva_code_snapshot") @db.VarChar(10)
+  sectionCodeSnapshot      String              @map("section_code_snapshot") @db.VarChar(40)
+  sectionNameSnapshot      String              @map("section_name_snapshot") @db.VarChar(250)
+  numeralSnapshot          String              @map("numeral_snapshot") @db.VarChar(40)
+  titleSnapshot            String              @map("title_snapshot") @db.VarChar(500)
+  criterionSnapshot        String?             @map("criterion_snapshot") @db.Text
+  verificationModeSnapshot String?             @map("verification_mode_snapshot") @db.Text
+  weightSnapshot           Decimal             @map("weight_snapshot") @db.Decimal(6, 2)
+  applicabilityMode        ApplicabilityMode   @map("applicability_mode")
+  visibleInUi              Boolean             @default(true) @map("visible_in_ui")
+  mandatory                Boolean             @default(true)
+  currentAnswer            AnswerStatus        @default(PENDING) @map("current_answer")
+  currentScore             Decimal             @default(0) @map("current_score") @db.Decimal(6, 2)
+  sortOrder                Int                 @map("sort_order")
+  rowVersion               Int                 @default(1) @map("row_version")
+  createdAt                DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt                DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  audit          Audit               @relation(fields: [auditId], references: [id], onDelete: Restrict)
+  sourceNormItem NormItem            @relation(fields: [sourceNormItemId], references: [id], onDelete: Restrict)
+  responses      AuditItemResponse[]
+  reviews        AuditItemReview[]
+  evidences      AuditEvidence[]
+
+  @@unique([auditId, sourceNormItemId], map: "audit_items_audit_source_item_key")
+  @@unique([auditId, numeralSnapshot], map: "audit_items_audit_numeral_key")
+  @@index([auditId, applicabilityMode, currentAnswer], map: "audit_items_answer_lookup_idx")
+  @@index([auditId, phvaCodeSnapshot, sortOrder], map: "audit_items_phva_sort_idx")
+  @@map("audit_items")
+}
+
+model AuditItemResponse {
+  id           String             @id @default(uuid()) @db.Uuid
+  auditItemId  String             @map("audit_item_id") @db.Uuid
+  version      Int
+  answer       AnswerStatus
+  observation  String?            @db.Text
+  justification String?           @db.Text
+  score        Decimal            @db.Decimal(6, 2)
+  respondedBy  String             @map("responded_by") @db.Uuid
+  authorRole   ResponseAuthorRole @map("author_role")
+  createdAt    DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  auditItem AuditItem         @relation(fields: [auditItemId], references: [id], onDelete: Restrict)
+  author    User              @relation(fields: [respondedBy], references: [id], onDelete: Restrict)
+  reviews   AuditItemReview[]
+  evidences AuditEvidence[]
+
+  @@unique([auditItemId, version], map: "audit_item_responses_item_version_key")
+  @@index([respondedBy, createdAt], map: "audit_item_responses_author_created_idx")
+  @@map("audit_item_responses")
+}
+
+model AuditItemReview {
+  id          String       @id @default(uuid()) @db.Uuid
+  auditItemId String       @map("audit_item_id") @db.Uuid
+  responseId  String       @map("response_id") @db.Uuid
+  status      ReviewStatus @default(PENDING)
+  reason      String?      @db.Text
+  reviewedBy  String       @map("reviewed_by") @db.Uuid
+  reviewedAt  DateTime     @default(now()) @map("reviewed_at") @db.Timestamptz(3)
+
+  auditItem AuditItem         @relation(fields: [auditItemId], references: [id], onDelete: Restrict)
+  response  AuditItemResponse @relation(fields: [responseId], references: [id], onDelete: Restrict)
+  reviewer  User              @relation(fields: [reviewedBy], references: [id], onDelete: Restrict)
+
+  @@index([auditItemId, reviewedAt], map: "audit_item_reviews_item_reviewed_idx")
+  @@index([responseId, reviewedAt], map: "audit_item_reviews_response_reviewed_idx")
+  @@map("audit_item_reviews")
+}
+
+model AuditEvidence {
+  id            String    @id @default(uuid()) @db.Uuid
+  companyId     String    @map("company_id") @db.Uuid
+  auditItemId   String    @map("audit_item_id") @db.Uuid
+  responseId    String?   @map("response_id") @db.Uuid
+  fileId        String    @unique(map: "audit_evidences_file_id_key") @map("file_id") @db.Uuid
+  description   String?   @db.Text
+  uploadedBy    String    @map("uploaded_by") @db.Uuid
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  archivedAt    DateTime? @map("archived_at") @db.Timestamptz(3)
+  archivedBy    String?   @map("archived_by") @db.Uuid
+  archiveReason String?   @map("archive_reason") @db.Text
+
+  company        Company            @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  auditItem      AuditItem          @relation(fields: [auditItemId], references: [id], onDelete: Restrict)
+  response       AuditItemResponse? @relation(fields: [responseId], references: [id], onDelete: Restrict)
+  file           File               @relation(fields: [fileId], references: [id], onDelete: Restrict)
+  uploader       User               @relation("AuditEvidenceUploadedBy", fields: [uploadedBy], references: [id], onDelete: Restrict)
+  archivedByUser User?              @relation("AuditEvidenceArchivedBy", fields: [archivedBy], references: [id], onDelete: SetNull)
+
+  @@index([auditItemId, archivedAt], map: "audit_evidences_item_archived_idx")
+  @@index([companyId, createdAt], map: "audit_evidences_company_created_idx")
+  @@map("audit_evidences")
+}
+
+model AuditStatusHistory {
+  id         String      @id @default(uuid()) @db.Uuid
+  auditId    String      @map("audit_id") @db.Uuid
+  fromStatus AuditStatus @map("from_status")
+  toStatus   AuditStatus @map("to_status")
+  reason     String?     @db.Text
+  changedBy  String      @map("changed_by") @db.Uuid
+  createdAt  DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  audit Audit @relation(fields: [auditId], references: [id], onDelete: Restrict)
+  actor User  @relation(fields: [changedBy], references: [id], onDelete: Restrict)
+
+  @@index([auditId, createdAt], map: "audit_status_history_audit_created_idx")
+  @@map("audit_status_history")
+}
+
+model AuditLog {
+  id         String   @id @default(uuid()) @db.Uuid
+  companyId  String?  @map("company_id") @db.Uuid
+  userId     String   @map("user_id") @db.Uuid
+  entityType String   @map("entity_type") @db.VarChar(100)
+  entityId   String   @map("entity_id") @db.Uuid
+  action     String   @db.VarChar(120)
+  reason     String?  @db.Text
+  beforeData Json?    @map("before_data") @db.JsonB
+  afterData  Json?    @map("after_data") @db.JsonB
+  metadata   Json?    @db.JsonB
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  company Company? @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  actor   User     @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([companyId, createdAt], map: "audit_logs_company_created_idx")
+  @@index([entityType, entityId, createdAt], map: "audit_logs_entity_created_idx")
+  @@index([userId, createdAt], map: "audit_logs_user_created_idx")
+  @@map("audit_logs")
+}
+
+// RESTRICCIONES PARA MIGRACIONES SQL POSTGRESQL (no expresables íntegramente en Prisma)
+// 1. CHECK de dominio: conteos > 0; clases de riesgo 1..5; tamaños, pesos y puntajes no negativos;
+//    periodos razonables; fechas finales >= iniciales; validFrom/validUntil y archive/revoke coherentes.
+// 2. CHECK condicional de salud cifrada: YES exige ciphertext, nonce y key version; NO/PREFER_NOT_TO_SAY
+//    deben mantener esos campos nulos.
+// 3. CHECK condicional de respuestas: NON_COMPLIES exige observation; NOT_APPLICABLE manual exige
+//    justification; PENDING no puede persistirse como versión enviada; score debe corresponder al peso.
+// 4. CHECK condicional de revisiones: RETURNED exige reason; APPROVED no debe requerirlo.
+// 5. CHECK condicional de archivado/revocación/finalización: sus fechas, actor y motivo deben aparecer juntos.
+// 6. Índices únicos parciales para asignaciones activas de rol, auditores activos por auditoría,
+//    autorizaciones documentales vigentes y, si se adopta, una sola versión normativa ACTIVE por norma.
+// 7. Índices únicos case-insensitive/normalizados (idealmente CITEXT o índices sobre lower(...)) para email,
+//    NIT/documento, nombres de catálogos internos y códigos cuando la normalización de aplicación no baste.
+// 8. Exclusión o trigger para impedir solapamientos ambiguos entre rangos activos de applicability_rules
+//    con la misma prioridad y versión normativa.
+// 9. Triggers de consistencia multiempresa: empleado-centro/cargo/centro de costo; documento-empleado-empresa;
+//    auditoría-perfil-versión-empresa; evidencia-respuesta-ítem-empresa; grant-documento-empresa;
+//    review.response_id perteneciente al mismo audit_item_id; y responseId de evidencia perteneciente al ítem.
+// 10. Trigger/función para proteger al último PLATFORM_ADMIN activo y prohibir autoeliminación administrativa.
+// 11. Triggers de inmutabilidad append-only para respuestas, revisiones, historiales, change sets/fields y logs;
+//     el historial no debe actualizarse ni eliminarse tras insertarse.
+// 12. Trigger o procedimiento transaccional para versionar respuestas sin huecos/duplicados, sincronizar
+//     audit_items.current_answer/current_score, incrementar row_version y registrar AuditLog.
+// 13. Restricciones de transición de estados y de cierre: una auditoría solo se envía/finaliza con ítems
+//     requeridos válidos y revisiones actuales aprobadas; una reapertura/cancelación exige motivo según la regla.
+// 14. Trigger para impedir editar un empleado FINALIZED fuera del flujo administrativo con motivo, y para
+//     mantener coherentes registration_status/finalized_at/finalized_by y employment_status/termination_date.
+// 15. Autorización a soportes: un grant vigente requiere Auditor activo/autorizado en esa empresa y grantor
+//     Supervisor de la empresa o PLATFORM_ADMIN; validUntil debe ser posterior a validFrom.
+// 16. Trigger diferido para comprobar que los pesos del catálogo/perfil y los snapshots PHVA sumen los totales
+//     normativos esperados, cuando la versión se activa o la auditoría se crea.
+// 17. Índices PostgreSQL de búsqueda (pg_trgm/GIN) sobre nombres, documentos y códigos, y GIN sobre JSONB
+//     solamente para las consultas reales que lo justifiquen.

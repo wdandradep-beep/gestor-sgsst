@@ -1,0 +1,33 @@
+{
+  "name": "gestor-sgsst",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Monorepo base para Gestor SG-SST V1.0",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "concurrently -n web,api -c cyan,green \"npm run dev -w @gestor-sgsst/web\" \"npm run dev -w @gestor-sgsst/api\"",
+    "dev:web": "npm run dev -w @gestor-sgsst/web",
+    "dev:api": "npm run start:dev -w @gestor-sgsst/api",
+    "build": "npm run build -w @gestor-sgsst/shared && npm run build -w @gestor-sgsst/web && npm run build -w @gestor-sgsst/api",
+    "lint": "npm run lint -w @gestor-sgsst/shared && npm run lint -w @gestor-sgsst/web && npm run lint -w @gestor-sgsst/api",
+    "typecheck": "npm run typecheck -w @gestor-sgsst/shared && npm run typecheck -w @gestor-sgsst/web && npm run typecheck -w @gestor-sgsst/api",
+    "test": "npm run test -w @gestor-sgsst/shared && npm run test -w @gestor-sgsst/web && npm run test -w @gestor-sgsst/api",
+    "prisma:generate": "npm run prisma:generate -w @gestor-sgsst/api",
+    "prisma:seed": "npm run prisma:seed -w @gestor-sgsst/api",
+    "prisma:validate": "npm run prisma:validate -w @gestor-sgsst/api"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "concurrently": "^9.2.1",
+    "eslint": "^9.39.5",
+    "globals": "^16.3.0",
+    "typescript-eslint": "^8.41.0"
+  },
+  "engines": {
+    "node": ">=22.0.0",
+    "npm": ">=10.0.0"
+  }
+}
