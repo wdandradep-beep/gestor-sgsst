@@ -1,222 +1,459 @@
 # Gestor SG-SST V1.0
 
-Infraestructura base del proyecto Gestor SG-SST. Es un monorepo TypeScript con Next.js, NestJS, PostgreSQL, Prisma y Tailwind CSS.
+Gestor SG-SST es una aplicación web para gestionar información empresarial y apoyar procesos del Sistema de Gestión de Seguridad y Salud en el Trabajo. El proyecto está organizado como un monorepo TypeScript con una aplicación web Next.js, una API NestJS y PostgreSQL administrado mediante Prisma.
+
+El alcance implementado llega hasta la **Fase 7**: autenticación, autorización, empresa, empleados, documentos, privacidad, catálogo normativo técnico y flujo completo de auditorías con evaluación PHVA, revisión y scoring. La **Fase 8 es la siguiente fase y todavía no está implementada**.
+
+> [!IMPORTANT]
+> El catálogo regulatorio oficial de la Resolución 0312 de 2019 todavía está pendiente de carga desde una fuente oficial verificada. El catálogo utilizado actualmente para desarrollo y pruebas es un fixture técnico marcado **NO OFICIAL**. Sus ítems no deben presentarse como contenido normativo oficial.
+
+## Estado actual
+
+- Fase 1 — Infraestructura del monorepo: completada.
+- Fase 2 — Migración inicial y seed de desarrollo: completada.
+- Fase 3 — Autenticación, sesiones, RBAC y autorización multiempresa: completada y validada.
+- Fase 4 — Empresa, onboarding y clasificación normativa: completada y validada.
+- Fase 5 — Empleados, privacidad y documentos: completada y validada.
+- Fase 6 — Motor normativo y catálogo PHVA: completada y validada.
+- Fase 7 — Auditorías, snapshot, evaluación, evidencias, revisión y scoring: completada y validada.
+- Próxima fase: **Fase 8**, no implementada.
+
+Al cierre de Fase 7 pasan 3 pruebas unitarias y 96 pruebas de integración: **99 pruebas en total**. El flujo también fue validado visualmente con la secuencia Supervisor → Auditor → Supervisor → Administrador.
+
+## Stack tecnológico
+
+| Capa | Tecnología |
+| --- | --- |
+| Monorepo | npm workspaces y TypeScript |
+| Web | Next.js 16, React 19, Tailwind CSS 3, PostCSS y Autoprefixer |
+| API | NestJS 11, class-validator y class-transformer |
+| Base de datos | PostgreSQL 17 |
+| ORM | Prisma y Prisma Client 6.12.0 |
+| Autenticación | JWT, sesiones persistidas, refresh tokens opacos y bcryptjs |
+| Archivos | StorageService con almacenamiento local de desarrollo |
+| Cifrado médico | AES-256-GCM mediante las primitivas criptográficas de Node.js |
+| Pruebas | Jest, Supertest y pruebas de integración con PostgreSQL |
+| Infraestructura local | Docker y Docker Compose |
+| Calidad | ESLint y TypeScript |
+
+No se utilizan Redis, microservicios, OpenAI ni almacenamiento en la nube en la versión actual.
+
+## Arquitectura del monorepo
+
+La aplicación mantiene una arquitectura de monolito modular: una API desplegable, una web y un paquete compartido.
+
+~~~text
+gestor-sgsst/
+├── apps/
+│   ├── api/
+│   │   ├── prisma/
+│   │   │   ├── migrations/          # Migraciones SQL versionadas
+│   │   │   ├── data/                # Contrato para futuros catálogos oficiales
+│   │   │   ├── schema.prisma
+│   │   │   ├── seed.ts
+│   │   │   └── technical-norm-fixture.ts
+│   │   ├── src/                     # Módulos NestJS por dominio
+│   │   ├── storage/                 # Archivos locales de desarrollo
+│   │   └── test/                    # Pruebas de integración
+│   └── web/
+│       └── app/                     # App Router, páginas y componentes Next.js
+├── docs/                            # Documentación de arquitectura y autenticación
+├── packages/
+│   └── shared/                      # Tipos compartidos del monorepo
+├── docker-compose.yml
+├── package.json
+└── README.md
+~~~
+
+La migración inicial está en apps/api/prisma/migrations/20260821052153_init_v1.
 
 ## Requisitos
 
-- Node.js 22 o superior
-- npm 10 o superior
-- Docker con Docker Compose
+- Node.js 22 o superior.
+- npm 10 o superior.
+- Docker Desktop o un entorno compatible con Docker Compose.
+- Puertos locales disponibles:
+  - 3000 para Next.js.
+  - 3001 para NestJS.
+  - 5432 para PostgreSQL, salvo que POSTGRES_PORT indique otro.
 
-## Estructura
+## Primera preparación local
 
-```text
-gestor-sgsst/
-├── apps/
-│   ├── api/       # API NestJS y configuración de Prisma
-│   └── web/       # Aplicación Next.js con Tailwind CSS
-├── docs/          # Documentación técnica
-├── packages/
-│   └── shared/    # Tipos y DTO compartidos futuros
-├── docker-compose.yml
-└── package.json
-```
+Desde PowerShell:
 
-## Preparación local
+~~~powershell
+cd C:\Users\USER\Desktop\gestor-sgsst
+npm install
 
-1. Instalar dependencias desde la raíz:
+Copy-Item .env.example .env
+Copy-Item apps/api/.env.example apps/api/.env
+Copy-Item apps/web/.env.example apps/web/.env.local
 
-   ```bash
-   npm install
-   ```
+docker compose up -d postgres
+docker compose ps
+~~~
 
-2. Crear los archivos de entorno a partir de los ejemplos:
+Espere hasta que PostgreSQL aparezca como healthy. Después genere Prisma Client, aplique las migraciones versionadas y cargue el seed:
 
-   ```powershell
-   Copy-Item .env.example .env
-   Copy-Item apps/api/.env.example apps/api/.env
-   Copy-Item apps/web/.env.example apps/web/.env.local
-   ```
+~~~powershell
+npm run prisma:generate
+npm exec -w @gestor-sgsst/api prisma -- migrate deploy
+npm run prisma:seed
+npm run dev
+~~~
 
-3. Iniciar PostgreSQL:
+Servicios locales:
 
-   ```bash
-   docker compose up -d postgres
-   ```
+- Web: http://localhost:3000
+- API: http://localhost:3001
+- Prefijo API: http://localhost:3001/api/v1
 
-4. Generar el cliente de Prisma:
+Los secretos incluidos en los archivos .env.example son valores exclusivamente de desarrollo. Antes de desplegar deben reemplazarse por valores independientes y seguros.
 
-   ```bash
-   npm run prisma:generate
-   ```
+## Inicio habitual después de encender el PC
 
-5. Aplicar las migraciones y cargar datos de demostración:
+~~~powershell
+cd C:\Users\USER\Desktop\gestor-sgsst
+docker compose up -d postgres
+docker compose ps
+npm run dev
+~~~
 
-   ```bash
-   npm run prisma:seed
-   ```
+No continúe con trabajo normal hasta que docker compose ps muestre PostgreSQL como healthy.
 
-6. Iniciar web y API en modo desarrollo:
+npm run dev inicia Next.js y NestJS en paralelo. Para levantarlos por separado:
 
-   ```bash
-   npm run dev
-   ```
+~~~powershell
+npm run dev:web
+npm run dev:api
+~~~
 
-La web queda disponible en `http://localhost:3000` y la API escucha en `http://localhost:3001`.
+## Cómo detener el entorno
 
-Rutas públicas disponibles en la web:
+1. En la terminal donde se ejecuta npm run dev, presione Ctrl+C.
+2. Detenga los contenedores:
 
-- `http://localhost:3000/login`
-- `http://localhost:3000/crear-cuenta`
+~~~powershell
+docker compose down
+~~~
 
-Rutas empresariales disponibles:
+No use normalmente docker compose down -v: la opción -v elimina el volumen postgres_data y, por tanto, la base de datos local.
 
-- `http://localhost:3000/onboarding/empresa`
-- `http://localhost:3000/app/empresa`
-- `http://localhost:3000/app/empresa/editar`
-- `http://localhost:3000/app/empleados`
-- `http://localhost:3000/app/empleados/nuevo`
-- `http://localhost:3000/app/empleados/:employeeId`
-- `http://localhost:3000/app/normativa`
-- `http://localhost:3000/app/auditorias`
-- `http://localhost:3000/app/auditorias/nueva`
-- `http://localhost:3000/app/auditorias/:auditId`
-- `http://localhost:3000/app/auditorias/:auditId/evaluacion`
-
-## Comandos
+## Comandos principales
 
 | Comando | Descripción |
 | --- | --- |
-| `npm run dev` | Inicia web y API en paralelo |
-| `npm run dev:web` | Inicia únicamente Next.js |
-| `npm run dev:api` | Inicia únicamente NestJS |
-| `npm run lint` | Ejecuta ESLint en todos los workspaces |
-| `npm run typecheck` | Verifica tipos TypeScript en todos los workspaces |
-| `npm test` | Ejecuta las pruebas configuradas |
-| `npm run build` | Compila shared, web y API |
-| `npm run prisma:validate` | Valida el archivo de esquema Prisma |
-| `npm run prisma:generate` | Genera Prisma Client |
-| `npm run prisma:seed` | Carga o actualiza los datos demo de forma repetible |
+| npm run dev | Inicia web y API en paralelo |
+| npm run dev:web | Inicia solo Next.js |
+| npm run dev:api | Inicia solo NestJS |
+| npm run build | Compila shared, web y API |
+| npm run lint | Ejecuta ESLint en todos los workspaces |
+| npm run typecheck | Verifica los tipos de todos los workspaces |
+| npm test | Ejecuta pruebas unitarias e integración |
+| npm run prisma:validate | Valida schema.prisma |
+| npm run prisma:generate | Genera Prisma Client |
+| npm run prisma:seed | Ejecuta el seed idempotente de desarrollo |
 
-## Base de datos
+Validación completa utilizada al cerrar cada fase:
 
-Docker Compose levanta exclusivamente PostgreSQL para desarrollo. El esquema definitivo y sus migraciones se encuentran en `apps/api/prisma`.
+~~~powershell
+npm run lint
+npm run typecheck
+npm run build
+npm test
+npm run prisma:validate
+~~~
 
-## Datos de demostración
+Pruebas del backend por separado:
 
-El seed V1.0 crea roles, permisos, tres usuarios, una empresa ficticia, catálogos empresariales, empleados, metadatos documentales, estructura normativa mínima y auditorías demostrativas. Puede ejecutarse varias veces sin duplicar esos datos.
-
-La contraseña predeterminada para los tres usuarios es `GestorDemoV1!2026`. Puede reemplazarse mediante la variable `DEMO_PASSWORD` antes de ejecutar el seed. En PostgreSQL solo se almacena el hash bcrypt.
-
-| Rol | Correo |
-| --- | --- |
-| Administrador de plataforma | `admin@demo.gestor-sgsst.local` |
-| Supervisor de Empresa Demo | `supervisor@empresa-demo.local` |
-| Auditor autorizado | `auditor@demo.gestor-sgsst.local` |
-
-El catálogo detallado de la Resolución 0312 de 2019 no se inventa. Las instrucciones y el formato para cargar una fuente oficial verificada están en `apps/api/prisma/data/README.md`. Mientras ese archivo oficial no exista, el seed no crea ítems oficiales, `AuditItem`, respuestas ni revisiones. Para probar el motor sin atribuir contenido a la Resolución, se carga una norma técnica separada y rotulada **NO OFICIAL**, con 8 ítems demostrativos y relaciones persistidas de 2, 4 y 8 ítems para `BASIC_7`, `INTERMEDIATE_21` y `FULL` respectivamente.
-
-## Autenticación y autorización
-
-La API expone autenticación bajo `/api/v1/auth` y administración mínima de usuarios bajo `/api/v1/admin/users`.
-
-- Los access tokens son JWT de corta duración.
-- Los refresh tokens son opacos, se rotan y solo se almacenan como hash SHA-256 con secreto adicional.
-- Cada solicitud protegida vuelve a validar sesión, estado del usuario, permisos efectivos y revocación.
-- Las contraseñas se almacenan con bcrypt de costo 12.
-- Los endpoints administrativos requieren el permiso exclusivo `PLATFORM_USER_ADMIN`.
-- El acceso empresarial se valida en backend mediante asignaciones activas y devuelve 404 fuera del alcance.
-
-En producción deben definirse valores aleatorios independientes de al menos 32 caracteres para `JWT_ACCESS_SECRET` y `AUTH_HASH_PEPPER`.
-
-## Empresa y onboarding
-
-El onboarding empresarial crea la empresa y la asignación `SUPERVISOR` en una única transacción. La clasificación normativa se calcula en backend consultando las reglas de aplicabilidad persistidas; el frontend nunca envía ni decide el perfil.
-
-Endpoints principales:
-
-- `POST /api/v1/onboarding/company`
-- `GET /api/v1/companies/:companyId`
-- `PATCH /api/v1/companies/:companyId`
-- `GET /api/v1/companies/:companyId/applicability`
-- `POST /api/v1/companies/:companyId/logo`
-- `GET|POST|PATCH /api/v1/companies/:companyId/work-centers`
-- `GET|POST|PATCH /api/v1/companies/:companyId/positions`
-- `GET|POST|PATCH /api/v1/companies/:companyId/cost-centers`
-
-La edición requiere `expectedVersion` y devuelve `RESOURCE_MODIFIED` con HTTP 409 cuando la información cambió desde su lectura. Los cambios de trabajadores declarados o clase de riesgo generan un `AuditLog` y solo afectan la clasificación de auditorías futuras.
-
-Los logos de desarrollo se guardan mediante una abstracción de almacenamiento local. La ruta se configura con `LOCAL_STORAGE_ROOT` y, por defecto, usa `apps/api/storage`. Se aceptan JPG, JPEG, PNG y WEBP hasta 10 MB. No se integra almacenamiento en la nube en esta versión.
-
-Los tests del backend se separan en:
-
-```bash
+~~~powershell
 npm run test:unit -w @gestor-sgsst/api
 npm run test:integration -w @gestor-sgsst/api
-```
+~~~
 
-## Empleados, privacidad y soportes
+La integración ejecuta primero el seed y después las suites contra PostgreSQL.
 
-El módulo de empleados separa la identidad laboral (`Employee`) de los usuarios con acceso al sistema (`User`). Crear un empleado nunca crea credenciales. Los registros comienzan en **Borrador** y, al finalizarse, quedan bloqueados para el Supervisor; únicamente un Administrador de plataforma puede corregir datos maestros mediante el endpoint administrativo, con motivo, control de versión e historial por campo.
+## PostgreSQL y Docker
 
-Endpoints principales:
+docker-compose.yml levanta únicamente postgres:17-alpine para desarrollo, con volumen persistente postgres_data y healthcheck mediante pg_isready.
 
-- `GET|POST /api/v1/employees`
-- `GET|PATCH /api/v1/employees/:employeeId`
-- `POST /api/v1/employees/:employeeId/finalize`
-- `POST /api/v1/employees/:employeeId/status`
-- `PATCH /api/v1/admin/employees/:employeeId`
-- `GET /api/v1/employees/:employeeId/history`
-- `GET|PUT /api/v1/employees/:employeeId/private-health`
-- `GET|POST /api/v1/employees/:employeeId/documents`
-- `GET /api/v1/employees/:employeeId/documents/:documentId/download`
-- `POST /api/v1/employees/:employeeId/documents/:documentId/archive`
-- `POST|DELETE /api/v1/employees/:employeeId/documents/:documentId/access-grants[/:grantId]`
+Comprobar estado:
 
-El detalle de una condición médica se cifra con AES-256-GCM. `EMPLOYEE_HEALTH_ENCRYPTION_KEY` debe contener exactamente 32 bytes codificados en Base64 y debe reemplazarse por un secreto independiente antes de desplegar. Ni el texto médico ni las claves, nonce o ciphertext se incluyen en listados, DTO generales o trazabilidad.
+~~~powershell
+docker compose ps
+~~~
 
-Los soportes se guardan en el almacenamiento local configurado por `LOCAL_STORAGE_ROOT`. Se validan extensión, MIME, firma y límite de 10 MB. La vigencia se calcula en backend desde `expirationDate`; el archivado es lógico y la descarga siempre valida empleado, empresa, documento y permiso o autorización temporal vigente.
+Abrir una sesión psql usando los valores predeterminados de desarrollo:
 
-## Motor normativo y catálogo PHVA
+~~~powershell
+docker compose exec postgres psql -U gestor_sgsst -d gestor_sgsst
+~~~
 
-El motor selecciona versiones activas en backend, resuelve la aplicabilidad mediante `ApplicabilityProfileItem` y construye ciclos, secciones e ítems sin cantidades hardcodeadas. `FULL` significa exactamente los ítems configurados para ese perfil y versión. Los pesos se acumulan con `Prisma.Decimal` y se entregan como strings decimales en los DTOs.
+Si se modificaron POSTGRES_USER o POSTGRES_DB en .env, use esos valores en el comando.
 
-Endpoints principales:
+## Prisma
 
-- `GET /api/v1/norms`
-- `GET /api/v1/norms/:normId`
-- `GET /api/v1/norms/:normId/versions`
-- `GET /api/v1/norms/:normId/active-version`
-- `GET /api/v1/norms/:normId/versions/:versionId`
-- `GET /api/v1/norms/:normId/versions/:versionId/catalog?profile=...`
-- `GET /api/v1/companies/:companyId/normative-catalog`
+- Versión fijada: **6.12.0** para prisma y @prisma/client.
+- Esquema: apps/api/prisma/schema.prisma.
+- Migraciones: apps/api/prisma/migrations.
+- Seed idempotente: apps/api/prisma/seed.ts.
+- Fixture normativo técnico: apps/api/prisma/technical-norm-fixture.ts.
 
-La consulta contextual por empresa no acepta un perfil decidido por el cliente: valida el alcance empresarial, toma trabajadores y riesgo de la empresa, clasifica con las reglas activas y resuelve la versión asociada. La pantalla `/app/normativa` muestra las cuatro tarjetas PHVA, secciones no vacías, acordeones múltiples, filtro por ciclo y búsqueda. Cuando se usa el fixture técnico, la interfaz lo advierte expresamente como contenido no regulatorio.
+Comandos:
 
-## Auditorías y evaluación PHVA
+~~~powershell
+npm run prisma:validate
+npm run prisma:generate
+npm exec -w @gestor-sgsst/api prisma -- migrate deploy
+npm run prisma:seed
+npm exec -w @gestor-sgsst/api prisma -- studio
+~~~
 
-Cada auditoría se crea transaccionalmente con una copia inmutable de la empresa, clasificación, versión, perfil e ítems normativos aplicables en ese momento. Los cambios futuros en trabajadores, riesgo o catálogo no reescriben ese snapshot. La creación no exige Auditor; la asignación operativa se administra después y conserva su historial.
+El último comando abre Prisma Studio usando la configuración del workspace de la API. Prisma no debe actualizarse a una versión mayor sin una fase específica de migración y validación.
 
-Endpoints principales:
+## Funcionalidades implementadas
 
-- `GET|POST /api/v1/audits`
-- `GET /api/v1/audits/:auditId`
-- `GET /api/v1/audits/:auditId/eligible-auditors`
-- `POST|DELETE /api/v1/audits/:auditId/assignments[/:assignmentId]`
-- `POST /api/v1/audits/:auditId/transitions`
-- `GET /api/v1/audits/:auditId/evaluation`
-- `PATCH /api/v1/audits/:auditId/items/:auditItemId/response`
-- `GET /api/v1/audits/:auditId/items/:auditItemId/responses`
-- `POST /api/v1/audits/:auditId/items/:auditItemId/reviews`
-- `POST /api/v1/audits/:auditId/request-review`
-- `GET|POST /api/v1/audits/:auditId/items/:auditItemId/evidence`
-- `GET /api/v1/audits/:auditId/items/:auditItemId/evidence/:evidenceId/download`
-- `POST /api/v1/audits/:auditId/items/:auditItemId/evidence/:evidenceId/archive`
+### Autenticación, sesiones y administración
 
-Las respuestas y revisiones son append-only: cada cambio crea una versión nueva y nunca sobrescribe el historial. Las mutaciones de `Audit` y `AuditItem` usan `rowVersion`. El Auditor solo opera auditorías con asignación activa; el Supervisor administra y revisa las de su empresa; únicamente el Administrador puede reabrir una auditoría finalizada con motivo.
+- Registro público con intención COMPANY_MANAGER o AUDITOR.
+- Login exclusivo para usuarios habilitados según su estado.
+- Access token JWT de corta duración.
+- Refresh token opaco, rotatorio y almacenado únicamente como hash.
+- Logout y revocación de sesiones.
+- Consulta segura del usuario actual, roles, permisos y empresas autorizadas.
+- Administración de asignaciones, suspensión, reactivación y eliminación lógica de acceso.
 
-El scoring V1 usa `Prisma.Decimal`: `COMPLIES` obtiene el peso snapshot, `NON_COMPLIES` obtiene cero y `NOT_APPLICABLE` sale del denominador. Mientras existan pendientes no se presenta score definitivo. Es un indicador técnico y no se presenta como certificación ni calificación legal. Las evidencias aceptan PDF, JPG, JPEG, PNG y WEBP hasta 10 MB y usan `StorageService` local.
+### RBAC y autorización multiempresa
 
-## Alcance actual
+- Roles actuales: PLATFORM_ADMIN, SUPERVISOR y AUDITOR.
+- Permisos efectivos persistidos en la base de datos.
+- Guards reutilizables de autenticación y permisos.
+- CompanyAccessService para validar el alcance empresarial.
+- Respuesta 404 para recursos empresariales fuera del alcance cuando corresponde.
 
-El repositorio contiene infraestructura, datos de desarrollo, autenticación, sesiones, RBAC, autorización multiempresa, onboarding empresarial, clasificación normativa, catálogos empresariales, empleados con privacidad y soportes, motor normativo versionado y el flujo de auditorías con snapshot, asignación, evaluación, revisión, scoring y evidencias. Aún no implementa dashboard funcional, acciones de mejora de Fase 8, notificaciones, recuperación de contraseña, integraciones con IA ni microservicios.
+### Empresa y onboarding
+
+- Onboarding transaccional de empresa y asignación inicial del Supervisor.
+- Consulta y edición con control optimista mediante rowVersion.
+- Clasificación automática BASIC_7, INTERMEDIATE_21 o FULL.
+- Recalculo cuando cambian trabajadores declarados o clase de riesgo.
+- Centros de trabajo, cargos y centros de costo.
+- Logo mediante almacenamiento local.
+
+### Empleados, privacidad y documentos
+
+- Creación, consulta, edición, finalización y cambio de estado de empleados.
+- Estados borrador, finalizado, activo e inactivo según el modelo.
+- Bloqueo de datos maestros finalizados para Supervisor.
+- Corrección administrativa con motivo e historial por campo.
+- Información médica separada y cifrada con AES-256-GCM.
+- Soportes documentales con vigencias vigente, por vencer y vencido.
+- Validación de extensión, MIME, firma y límite de 10 MB.
+- Descarga autorizada, archivo lógico y autorizaciones temporales de acceso.
+
+### Motor normativo y catálogo PHVA
+
+- Normas y versiones coexistentes.
+- Selección centralizada de la versión activa.
+- Resolución de perfiles mediante datos persistidos, sin listas hardcodeadas.
+- Catálogo estructurado por Planear, Hacer, Verificar y Actuar.
+- Ciclos, secciones e ítems ordenados desde la base de datos.
+- Pesos administrados con Prisma.Decimal.
+- Consulta contextual por empresa sin aceptar un perfil manipulable desde el frontend.
+- Validador de integridad normativa.
+
+### Auditorías y evaluación
+
+- Creación transaccional con snapshot inmutable de empresa, clasificación, norma, versión, perfil e ítems.
+- Asignación y revocación lógica de Auditor con historial.
+- Máquina de estados centralizada.
+- Evaluación por ítem y evidencias PDF, JPG, JPEG, PNG o WEBP.
+- Respuestas versionadas append-only.
+- Revisión, devolución y aprobación asociadas a una versión concreta.
+- Bloqueo de aprobaciones duplicadas sobre la misma versión.
+- Una respuesta nueva vuelve a quedar pendiente de revisión.
+- Scoring con Prisma.Decimal; NOT_APPLICABLE queda fuera del denominador.
+- Finalización en solo lectura.
+- Reapertura exclusiva del Administrador con motivo.
+- Historial de estados y trazabilidad mediante AuditLog.
+
+El scoring es un indicador técnico de la auditoría y no representa una certificación o calificación legal.
+
+## Catálogo normativo: estado y limitaciones
+
+El repositorio no contiene todavía el catálogo oficial completo de la Resolución 0312 de 2019. No se inventan numerales, criterios, modos de verificación ni pesos oficiales.
+
+Para desarrollo existe un catálogo separado y rotulado como **fixture técnico NO OFICIAL**:
+
+- 8 ítems técnicos.
+- 14 relaciones de aplicabilidad.
+- Resoluciones persistidas para los perfiles de prueba BASIC_7, INTERMEDIATE_21 y FULL.
+- Advertencias visibles en la UI y en los DTO cuando se usa este fixture.
+
+El contrato y las instrucciones para cargar posteriormente una fuente oficial están en apps/api/prisma/data/README.md.
+
+## Rutas frontend implementadas
+
+### Públicas
+
+- /login
+- /crear-cuenta
+
+### Onboarding y empresa
+
+- /onboarding/empresa
+- /app/empresa
+- /app/empresa/editar
+
+### Empleados
+
+- /app/empleados
+- /app/empleados/nuevo
+- /app/empleados/:employeeId
+- /app/empleados/:employeeId/editar
+
+### Normativa
+
+- /app/normativa
+
+### Auditorías
+
+- /app/auditorias
+- /app/auditorias/nueva
+- /app/auditorias/:auditId
+- /app/auditorias/:auditId/evaluacion
+
+No existe todavía un dashboard funcional de Fase 8.
+
+## API implementada
+
+Todos los endpoints usan el prefijo /api/v1.
+
+### Auth
+
+- POST /auth/register
+- POST /auth/login
+- POST /auth/refresh
+- POST /auth/logout
+- GET /auth/me
+
+### Administración de usuarios
+
+- GET /admin/users
+- GET /admin/users/:userId
+- POST /admin/users/:userId/assignments
+- DELETE /admin/users/:userId/assignments/:assignmentId
+- POST /admin/users/:userId/suspend
+- POST /admin/users/:userId/reactivate
+- DELETE /admin/users/:userId
+
+### Onboarding, empresa y catálogos
+
+- POST /onboarding/company
+- GET /companies/:companyId
+- PATCH /companies/:companyId
+- GET /companies/:companyId/applicability
+- POST /companies/:companyId/logo
+- GET /companies/:companyId/logo
+- GET|POST /companies/:companyId/work-centers
+- PATCH /companies/:companyId/work-centers/:id
+- GET|POST /companies/:companyId/positions
+- PATCH /companies/:companyId/positions/:id
+- GET|POST /companies/:companyId/cost-centers
+- PATCH /companies/:companyId/cost-centers/:id
+
+### Empleados y documentos
+
+- GET|POST /employees
+- GET|PATCH /employees/:employeeId
+- POST /employees/:employeeId/finalize
+- POST /employees/:employeeId/status
+- GET /employees/:employeeId/history
+- GET|PUT /employees/:employeeId/private-health
+- PATCH /admin/employees/:employeeId
+- GET|POST /employees/:employeeId/documents
+- GET /employees/:employeeId/documents/:documentId/download
+- POST /employees/:employeeId/documents/:documentId/archive
+- POST /employees/:employeeId/documents/:documentId/access-grants
+- DELETE /employees/:employeeId/documents/:documentId/access-grants/:grantId
+
+### Normativa
+
+- GET /norms
+- GET /norms/:normId
+- GET /norms/:normId/active-version
+- GET /norms/:normId/versions
+- GET /norms/:normId/versions/:versionId
+- GET /norms/:normId/versions/:versionId/catalog
+- GET /companies/:companyId/normative-catalog
+
+El catálogo por versión acepta el filtro opcional ?profile=BASIC_7, INTERMEDIATE_21 o FULL.
+
+### Auditorías
+
+- GET|POST /audits
+- GET /audits/:auditId
+- GET /audits/:auditId/eligible-auditors
+- POST /audits/:auditId/assignments
+- DELETE /audits/:auditId/assignments/:assignmentId
+- POST /audits/:auditId/transitions
+- GET /audits/:auditId/evaluation
+- PATCH /audits/:auditId/items/:itemId/response
+- GET /audits/:auditId/items/:itemId/responses
+- POST /audits/:auditId/items/:itemId/reviews
+- POST /audits/:auditId/request-review
+- GET|POST /audits/:auditId/items/:itemId/evidence
+- GET /audits/:auditId/items/:itemId/evidence/:evidenceId/download
+- POST /audits/:auditId/items/:itemId/evidence/:evidenceId/archive
+
+## Seguridad
+
+La seguridad efectiva reside en el backend; la UI no es la única barrera.
+
+- Access tokens JWT y validación de sesión en solicitudes protegidas.
+- Refresh tokens opacos rotatorios, guardados como SHA-256 con pepper.
+- Contraseñas con bcrypt de costo 12.
+- Estados de usuario y revocación de sesiones.
+- RBAC basado en permisos persistidos.
+- Aislamiento multiempresa y ocultamiento 404 fuera de alcance.
+- Cifrado AES-256-GCM para detalle médico.
+- Autorización explícita para documentos y concesiones temporales.
+- Archivos validados por tipo, firma y tamaño.
+- Mutaciones críticas con rowVersion.
+- Respuestas y revisiones de auditoría append-only.
+- Prevención de aprobaciones duplicadas sobre una misma versión.
+- Trazabilidad mediante AuditLog e historiales de estado.
+- Errores normalizados con código, mensaje en español, detalles y traceId.
+
+En producción deben configurarse secretos independientes y aleatorios para JWT_ACCESS_SECRET, AUTH_HASH_PEPPER y EMPLOYEE_HEALTH_ENCRYPTION_KEY.
+
+## Datos y cuentas demo
+
+El seed crea únicamente cuentas de desarrollo para:
+
+- Administrador de plataforma.
+- Supervisor de Empresa Demo.
+- Auditor autorizado para Empresa Demo.
+
+El README no contiene contraseñas. Para revisar las credenciales locales:
+
+1. Consulte de forma local y privada la variable DEMO_PASSWORD en apps/api/.env; ese archivo no debe versionarse.
+2. Revise los identificadores de las cuentas demo en apps/api/prisma/seed.ts o mediante Prisma Studio.
+3. Si cambia DEMO_PASSWORD, ejecute nuevamente npm run prisma:seed para actualizar de forma coherente los hashes demo.
+4. No copie credenciales, hashes, peppers ni claves de cifrado a documentación, commits o reportes compartidos.
+
+El seed también crea la Empresa Demo, catálogos empresariales, 15 empleados, metadatos documentales, perfiles de aplicabilidad, el fixture normativo técnico y auditorías demostrativas. Es idempotente y puede ejecutarse varias veces sin duplicar esos datos.
+
+## Alcance no implementado
+
+Al cierre de Fase 7 todavía no están implementados:
+
+- Fase 8.
+- Dashboard funcional.
+- Acciones de mejora posteriores a auditoría.
+- Notificaciones.
+- Recuperación de contraseña.
+- Catálogo regulatorio oficial completo.
+- Integraciones con IA.
+- Redis o microservicios.
+- Almacenamiento S3/R2.
