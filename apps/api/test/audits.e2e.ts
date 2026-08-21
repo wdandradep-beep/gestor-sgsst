@@ -24,8 +24,9 @@ type EvaluationBody = {
         rowVersion: number;
         answer: string;
         weight: string;
+        latestResponse: { id: string; version: number } | null;
         latestReview: { status: string } | null;
-        actions: { canEdit: boolean };
+        actions: { canEdit: boolean; canReview: boolean };
       }>;
     }>;
   }>;
@@ -423,6 +424,71 @@ describe('Auditorías, snapshot, evaluación PHVA y revisión P0', () => {
     expect(after).toHaveLength(before.length + 1);
     expect(after[0].answer).toBe(before[0].answer);
     expect(after.at(-1)?.authorRole).toBe('SUPERVISOR');
+  });
+
+  it('REVIEW-P0-011: una versión APPROVED no puede aprobarse nuevamente', async () => {
+    const evaluation = await getEvaluation(auditId, supervisorToken);
+    const approved = allItems(evaluation).find(
+      (item) => item.latestReview?.status === 'APPROVED',
+    );
+    expect(approved).toBeDefined();
+    expect(approved?.actions.canReview).toBe(false);
+    const responseId = approved!.latestResponse!.id;
+    const before = await prisma.auditItemReview.count({
+      where: { responseId, status: 'APPROVED' },
+    });
+    const duplicate = await review(
+      auditId,
+      approved!.id,
+      supervisorToken,
+      'APPROVED',
+      approved!.rowVersion,
+      undefined,
+      HttpStatus.CONFLICT,
+    );
+    expect(duplicate.body.code).toBe('AUDIT_RESPONSE_ALREADY_APPROVED');
+    expect(
+      await prisma.auditItemReview.count({
+        where: { responseId, status: 'APPROVED' },
+      }),
+    ).toBe(before);
+  });
+
+  it('REVIEW-P0-012: una nueva versión puede recibir una nueva revisión', async () => {
+    let evaluation = await getEvaluation(auditId, supervisorToken);
+    let approved = allItems(evaluation).find(
+      (item) => item.latestReview?.status === 'APPROVED',
+    );
+    const previousResponse = approved!.latestResponse!;
+    await respond(auditId, approved!.id, supervisorToken, {
+      answer: 'COMPLIES',
+      expectedVersion: approved!.rowVersion,
+    });
+
+    evaluation = await getEvaluation(auditId, supervisorToken);
+    approved = allItems(evaluation).find((item) => item.id === approved!.id);
+    expect(approved?.latestResponse?.version).toBe(previousResponse.version + 1);
+    expect(approved?.latestReview).toBeNull();
+    expect(approved?.actions.canReview).toBe(true);
+
+    await review(
+      auditId,
+      approved!.id,
+      supervisorToken,
+      'APPROVED',
+      approved!.rowVersion,
+    );
+    const currentResponseId = approved!.latestResponse!.id;
+    expect(
+      await prisma.auditItemReview.count({
+        where: { responseId: previousResponse.id, status: 'APPROVED' },
+      }),
+    ).toBe(1);
+    expect(
+      await prisma.auditItemReview.count({
+        where: { responseId: currentResponseId, status: 'APPROVED' },
+      }),
+    ).toBe(1);
   });
 
   it('REVIEW-P0-007/008/009/010 y FINAL-P0-003: devolución mantiene visibilidad y bloqueos', async () => {

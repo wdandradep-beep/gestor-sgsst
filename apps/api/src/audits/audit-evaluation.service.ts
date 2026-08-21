@@ -378,6 +378,16 @@ export class AuditEvaluationService {
           'El ítem no tiene una respuesta para revisar.',
         );
       }
+      if (
+        dto.status === ReviewStatus.APPROVED &&
+        response.reviews.some((review) => review.status === ReviewStatus.APPROVED)
+      ) {
+        throw new AppException(
+          HttpStatus.CONFLICT,
+          'AUDIT_RESPONSE_ALREADY_APPROVED',
+          'La versión actual de la respuesta ya fue aprobada.',
+        );
+      }
       const changed = await tx.auditItem.updateMany({
         where: { id: itemId, auditId, rowVersion: dto.expectedVersion },
         data: { rowVersion: { increment: 1 } },
@@ -493,7 +503,10 @@ export class AuditEvaluationService {
           : [],
       actions: {
         canEdit: actions.canEdit && item.applicabilityMode !== 'AUTO_NOT_APPLICABLE',
-        canReview: actions.canReview && item.applicabilityMode !== 'AUTO_NOT_APPLICABLE',
+        canReview:
+          actions.canReview &&
+          item.applicabilityMode !== 'AUTO_NOT_APPLICABLE' &&
+          review?.status !== ReviewStatus.APPROVED,
       },
     };
   }
