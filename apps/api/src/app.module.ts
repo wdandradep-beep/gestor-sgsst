@@ -6,6 +6,7 @@ import { AuthGuard } from './auth/auth.guard';
 import { AuthModule } from './auth/auth.module';
 import { AuthorizationModule } from './authorization/authorization.module';
 import { CompanyClassificationModule } from './company-classification/company-classification.module';
+import { EmployeesModule } from './employees/employees.module';
 import { CompanyCatalogsModule } from './company-catalogs/company-catalogs.module';
 import { CompaniesModule } from './companies/companies.module';
 import { OnboardingModule } from './onboarding/onboarding.module';
@@ -20,6 +21,7 @@ import { PrismaModule } from './prisma/prisma.module';
     CompanyClassificationModule,
     CompanyCatalogsModule,
     CompaniesModule,
+    EmployeesModule,
     AdminModule,
     OnboardingModule,
   ],

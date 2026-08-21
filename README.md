@@ -74,6 +74,9 @@ Rutas empresariales disponibles:
 - `http://localhost:3000/onboarding/empresa`
 - `http://localhost:3000/app/empresa`
 - `http://localhost:3000/app/empresa/editar`
+- `http://localhost:3000/app/empleados`
+- `http://localhost:3000/app/empleados/nuevo`
+- `http://localhost:3000/app/empleados/:employeeId`
 
 ## Comandos
 
@@ -147,6 +150,28 @@ npm run test:unit -w @gestor-sgsst/api
 npm run test:integration -w @gestor-sgsst/api
 ```
 
+## Empleados, privacidad y soportes
+
+El módulo de empleados separa la identidad laboral (`Employee`) de los usuarios con acceso al sistema (`User`). Crear un empleado nunca crea credenciales. Los registros comienzan en **Borrador** y, al finalizarse, quedan bloqueados para el Supervisor; únicamente un Administrador de plataforma puede corregir datos maestros mediante el endpoint administrativo, con motivo, control de versión e historial por campo.
+
+Endpoints principales:
+
+- `GET|POST /api/v1/employees`
+- `GET|PATCH /api/v1/employees/:employeeId`
+- `POST /api/v1/employees/:employeeId/finalize`
+- `POST /api/v1/employees/:employeeId/status`
+- `PATCH /api/v1/admin/employees/:employeeId`
+- `GET /api/v1/employees/:employeeId/history`
+- `GET|PUT /api/v1/employees/:employeeId/private-health`
+- `GET|POST /api/v1/employees/:employeeId/documents`
+- `GET /api/v1/employees/:employeeId/documents/:documentId/download`
+- `POST /api/v1/employees/:employeeId/documents/:documentId/archive`
+- `POST|DELETE /api/v1/employees/:employeeId/documents/:documentId/access-grants[/:grantId]`
+
+El detalle de una condición médica se cifra con AES-256-GCM. `EMPLOYEE_HEALTH_ENCRYPTION_KEY` debe contener exactamente 32 bytes codificados en Base64 y debe reemplazarse por un secreto independiente antes de desplegar. Ni el texto médico ni las claves, nonce o ciphertext se incluyen en listados, DTO generales o trazabilidad.
+
+Los soportes se guardan en el almacenamiento local configurado por `LOCAL_STORAGE_ROOT`. Se validan extensión, MIME, firma y límite de 10 MB. La vigencia se calcula en backend desde `expirationDate`; el archivado es lógico y la descarga siempre valida empleado, empresa, documento y permiso o autorización temporal vigente.
+
 ## Alcance actual
 
-El repositorio contiene infraestructura, datos de desarrollo, autenticación, sesiones, RBAC, autorización multiempresa, onboarding empresarial, clasificación normativa y catálogos empresariales básicos. Aún no implementa módulos funcionales de empleados, soportes, auditorías, evaluación PHVA, evidencias, dashboard, notificaciones, recuperación de contraseña, integraciones con IA ni microservicios.
+El repositorio contiene infraestructura, datos de desarrollo, autenticación, sesiones, RBAC, autorización multiempresa, onboarding empresarial, clasificación normativa, catálogos empresariales y el módulo V1.0 de empleados con privacidad y soportes. Aún no implementa auditorías funcionales, evaluación PHVA, evidencias de auditoría, dashboard completo, notificaciones, recuperación de contraseña, integraciones con IA ni microservicios.

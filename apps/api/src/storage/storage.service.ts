@@ -28,6 +28,31 @@ export class StorageService {
     };
   }
 
+  async saveEmployeeDocument(
+    companyId: string,
+    employeeId: string,
+    file: Express.Multer.File,
+  ) {
+    const extension = this.extensionFor(file.mimetype);
+    const storageKey = path.posix.join(
+      'companies',
+      companyId,
+      'employees',
+      employeeId,
+      'documents',
+      `${randomUUID()}.${extension}`,
+    );
+    const absolutePath = this.absolutePath(storageKey);
+
+    await mkdir(path.dirname(absolutePath), { recursive: true });
+    await writeFile(absolutePath, file.buffer, { flag: 'wx' });
+
+    return {
+      storageKey,
+      sha256: createHash('sha256').update(file.buffer).digest('hex'),
+    };
+  }
+
   absolutePath(storageKey: string): string {
     const resolved = path.resolve(this.root, storageKey);
     const relative = path.relative(this.root, resolved);
@@ -48,6 +73,7 @@ export class StorageService {
       'image/jpeg': 'jpg',
       'image/png': 'png',
       'image/webp': 'webp',
+      'application/pdf': 'pdf',
     };
     return extensions[mimeType] ?? 'bin';
   }

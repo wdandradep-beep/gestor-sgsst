@@ -90,8 +90,6 @@ const rolePermissionCodes: Readonly<Record<string, readonly string[]>> = {
   ],
   AUDITOR: [
     'COMPANY_VIEW',
-    'EMPLOYEE_VIEW',
-    'DOCUMENT_VIEW',
     'AUDIT_VIEW',
     'AUDIT_EVALUATE',
     'TRACEABILITY_VIEW',
@@ -374,6 +372,13 @@ async function main(): Promise<void> {
         if (!role) {
           throw new Error(`Rol de seed no encontrado: ${roleCode}.`);
         }
+
+        await tx.rolePermission.deleteMany({
+          where: {
+            roleId: role.id,
+            permission: { code: { notIn: [...permissionCodes] } },
+          },
+        });
 
         for (const permissionCode of permissionCodes) {
           const permission = savedPermissions.get(permissionCode);

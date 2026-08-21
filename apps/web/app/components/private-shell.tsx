@@ -40,6 +40,7 @@ export function PrivateShell({
         </Link>
         <nav aria-label="Navegación principal">
           <Link href="/app/empresa">Empresa</Link>
+          <Link href="/app/empleados">Empleados</Link>
           <button onClick={logout} type="button">Cerrar sesión</button>
         </nav>
       </header>
