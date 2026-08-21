@@ -77,6 +77,7 @@ Rutas empresariales disponibles:
 - `http://localhost:3000/app/empleados`
 - `http://localhost:3000/app/empleados/nuevo`
 - `http://localhost:3000/app/empleados/:employeeId`
+- `http://localhost:3000/app/normativa`
 
 ## Comandos
 
@@ -109,7 +110,7 @@ La contraseña predeterminada para los tres usuarios es `GestorDemoV1!2026`. Pue
 | Supervisor de Empresa Demo | `supervisor@empresa-demo.local` |
 | Auditor autorizado | `auditor@demo.gestor-sgsst.local` |
 
-El catálogo detallado de la Resolución 0312 de 2019 no se inventa. Las instrucciones y el formato para cargar una fuente oficial verificada están en `apps/api/prisma/data/README.md`. Mientras ese archivo oficial no exista, el seed no crea `NormItem`, `AuditItem`, respuestas ni revisiones.
+El catálogo detallado de la Resolución 0312 de 2019 no se inventa. Las instrucciones y el formato para cargar una fuente oficial verificada están en `apps/api/prisma/data/README.md`. Mientras ese archivo oficial no exista, el seed no crea ítems oficiales, `AuditItem`, respuestas ni revisiones. Para probar el motor sin atribuir contenido a la Resolución, se carga una norma técnica separada y rotulada **NO OFICIAL**, con 8 ítems demostrativos y relaciones persistidas de 2, 4 y 8 ítems para `BASIC_7`, `INTERMEDIATE_21` y `FULL` respectivamente.
 
 ## Autenticación y autorización
 
@@ -172,6 +173,22 @@ El detalle de una condición médica se cifra con AES-256-GCM. `EMPLOYEE_HEALTH_
 
 Los soportes se guardan en el almacenamiento local configurado por `LOCAL_STORAGE_ROOT`. Se validan extensión, MIME, firma y límite de 10 MB. La vigencia se calcula en backend desde `expirationDate`; el archivado es lógico y la descarga siempre valida empleado, empresa, documento y permiso o autorización temporal vigente.
 
+## Motor normativo y catálogo PHVA
+
+El motor selecciona versiones activas en backend, resuelve la aplicabilidad mediante `ApplicabilityProfileItem` y construye ciclos, secciones e ítems sin cantidades hardcodeadas. `FULL` significa exactamente los ítems configurados para ese perfil y versión. Los pesos se acumulan con `Prisma.Decimal` y se entregan como strings decimales en los DTOs.
+
+Endpoints principales:
+
+- `GET /api/v1/norms`
+- `GET /api/v1/norms/:normId`
+- `GET /api/v1/norms/:normId/versions`
+- `GET /api/v1/norms/:normId/active-version`
+- `GET /api/v1/norms/:normId/versions/:versionId`
+- `GET /api/v1/norms/:normId/versions/:versionId/catalog?profile=...`
+- `GET /api/v1/companies/:companyId/normative-catalog`
+
+La consulta contextual por empresa no acepta un perfil decidido por el cliente: valida el alcance empresarial, toma trabajadores y riesgo de la empresa, clasifica con las reglas activas y resuelve la versión asociada. La pantalla `/app/normativa` muestra las cuatro tarjetas PHVA, secciones no vacías, acordeones múltiples, filtro por ciclo y búsqueda. Cuando se usa el fixture técnico, la interfaz lo advierte expresamente como contenido no regulatorio.
+
 ## Alcance actual
 
-El repositorio contiene infraestructura, datos de desarrollo, autenticación, sesiones, RBAC, autorización multiempresa, onboarding empresarial, clasificación normativa, catálogos empresariales y el módulo V1.0 de empleados con privacidad y soportes. Aún no implementa auditorías funcionales, evaluación PHVA, evidencias de auditoría, dashboard completo, notificaciones, recuperación de contraseña, integraciones con IA ni microservicios.
+El repositorio contiene infraestructura, datos de desarrollo, autenticación, sesiones, RBAC, autorización multiempresa, onboarding empresarial, clasificación normativa, catálogos empresariales, empleados con privacidad y soportes, y el motor versionado de consulta normativa PHVA. Aún no implementa auditorías funcionales, respuestas o revisiones de auditoría, evaluación/scoring PHVA, evidencias de auditoría, dashboard completo, notificaciones, recuperación de contraseña, integraciones con IA ni microservicios.

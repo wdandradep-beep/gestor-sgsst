@@ -1,5 +1,5 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { NormVersionStatus, Prisma } from '@prisma/client';
 
 import { AppException } from '../common/errors/app.exception';
 import { PrismaService } from '../prisma/prisma.service';
@@ -38,7 +38,10 @@ export class CompanyClassificationService {
         maxRisk: { gte: riskClass },
         profile: {
           active: true,
-          normVersion: { norm: { active: true, deletedAt: null } },
+          normVersion: {
+            status: NormVersionStatus.ACTIVE,
+            norm: { active: true, deletedAt: null },
+          },
         },
       },
       orderBy: [{ priority: 'asc' }, { createdAt: 'asc' }],

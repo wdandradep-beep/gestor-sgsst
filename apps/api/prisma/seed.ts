@@ -13,6 +13,7 @@ import {
 import { hash } from 'bcryptjs';
 
 import { loadOfficialNormCatalog, OFFICIAL_CATALOG_PATH } from './norm-catalog';
+import { seedTechnicalNormFixture } from './technical-norm-fixture';
 
 const prisma = new PrismaClient();
 const DEFAULT_DEMO_PASSWORD = 'GestorDemoV1!2026';
@@ -66,6 +67,11 @@ const permissions = [
   ['AUDIT_FINALIZE', 'Finalizar auditorías', 'Finalización del flujo de auditoría.'],
   ['AUDIT_REOPEN', 'Reabrir auditorías', 'Reapertura administrativa de auditorías finalizadas.'],
   ['TRACEABILITY_VIEW', 'Consultar trazabilidad', 'Consulta de historiales y trazabilidad.'],
+  [
+    'NORMATIVE_CATALOG_VIEW',
+    'Consultar catálogo normativo',
+    'Consulta de normas, versiones, perfiles y estructura PHVA.',
+  ],
 ] as const;
 
 const rolePermissionCodes: Readonly<Record<string, readonly string[]>> = {
@@ -87,12 +93,14 @@ const rolePermissionCodes: Readonly<Record<string, readonly string[]>> = {
     'AUDIT_REVIEW',
     'AUDIT_FINALIZE',
     'TRACEABILITY_VIEW',
+    'NORMATIVE_CATALOG_VIEW',
   ],
   AUDITOR: [
     'COMPANY_VIEW',
     'AUDIT_VIEW',
     'AUDIT_EVALUATE',
     'TRACEABILITY_VIEW',
+    'NORMATIVE_CATALOG_VIEW',
   ],
 };
 
@@ -903,6 +911,7 @@ async function main(): Promise<void> {
         cyclesByCode,
         profilesByCode,
       });
+      const technicalCatalog = await seedTechnicalNormFixture(tx);
       const intermediateProfileId = profilesByCode.get('INTERMEDIATE_21');
 
       if (!intermediateProfileId) {
@@ -1035,6 +1044,7 @@ async function main(): Promise<void> {
 
       return {
         catalog,
+        technicalCatalog,
         counts: {
           roles: await tx.role.count({ where: { id: { in: roleIds } } }),
           permissions: await tx.permission.count({
@@ -1110,6 +1120,7 @@ async function main(): Promise<void> {
             where: { normVersionId: normVersion.id },
           }),
           normItems: await tx.normItem.count({ where: { normVersionId: normVersion.id } }),
+          technicalNormCatalog: technicalCatalog.counts,
           audits: await tx.audit.count({ where: { id: { in: auditIds } } }),
           auditAssignments: await tx.auditAssignment.count({
             where: { id: { in: auditAssignmentIds } },
@@ -1142,10 +1153,11 @@ async function main(): Promise<void> {
     console.log(
       `\nCatálogo normativo oficial pendiente. Archivo esperado: ${OFFICIAL_CATALOG_PATH}`,
     );
-    console.log(
-      'No se crearon NormItem, AuditItem, respuestas ni revisiones ficticias.',
-    );
+    console.log('No se crearon ítems normativos oficiales ni contenido regulatorio ficticio.');
   }
+  console.log(
+    `Fixture técnico separado NO OFICIAL: ${result.technicalCatalog.counts.items} ítems y ${result.technicalCatalog.counts.profileItems} relaciones de aplicabilidad.`,
+  );
 }
 
 main()

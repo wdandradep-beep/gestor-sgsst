@@ -10,6 +10,7 @@ import { EmployeesModule } from './employees/employees.module';
 import { CompanyCatalogsModule } from './company-catalogs/company-catalogs.module';
 import { CompaniesModule } from './companies/companies.module';
 import { OnboardingModule } from './onboarding/onboarding.module';
+import { NormativeModule } from './normative/normative.module';
 import { PermissionsGuard } from './authorization/permissions.guard';
 import { PrismaModule } from './prisma/prisma.module';
 
@@ -24,6 +25,7 @@ import { PrismaModule } from './prisma/prisma.module';
     EmployeesModule,
     AdminModule,
     OnboardingModule,
+    NormativeModule,
   ],
   providers: [
     { provide: APP_GUARD, useExisting: AuthGuard },
