@@ -13,3 +13,6 @@ coverage/
 *.tsbuildinfo
 .DS_Store
 Thumbs.db
+
+apps/api/storage/*
+!apps/api/storage/.gitkeep

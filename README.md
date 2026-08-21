@@ -62,12 +62,18 @@ gestor-sgsst/
    npm run dev
    ```
 
-La web queda disponible en `http://localhost:3000` y la API escucha en `http://localhost:3001`. La API aún no expone funcionalidades de negocio.
+La web queda disponible en `http://localhost:3000` y la API escucha en `http://localhost:3001`.
 
 Rutas públicas disponibles en la web:
 
 - `http://localhost:3000/login`
 - `http://localhost:3000/crear-cuenta`
+
+Rutas empresariales disponibles:
+
+- `http://localhost:3000/onboarding/empresa`
+- `http://localhost:3000/app/empresa`
+- `http://localhost:3000/app/empresa/editar`
 
 ## Comandos
 
@@ -115,6 +121,25 @@ La API expone autenticación bajo `/api/v1/auth` y administración mínima de us
 
 En producción deben definirse valores aleatorios independientes de al menos 32 caracteres para `JWT_ACCESS_SECRET` y `AUTH_HASH_PEPPER`.
 
+## Empresa y onboarding
+
+El onboarding empresarial crea la empresa y la asignación `SUPERVISOR` en una única transacción. La clasificación normativa se calcula en backend consultando las reglas de aplicabilidad persistidas; el frontend nunca envía ni decide el perfil.
+
+Endpoints principales:
+
+- `POST /api/v1/onboarding/company`
+- `GET /api/v1/companies/:companyId`
+- `PATCH /api/v1/companies/:companyId`
+- `GET /api/v1/companies/:companyId/applicability`
+- `POST /api/v1/companies/:companyId/logo`
+- `GET|POST|PATCH /api/v1/companies/:companyId/work-centers`
+- `GET|POST|PATCH /api/v1/companies/:companyId/positions`
+- `GET|POST|PATCH /api/v1/companies/:companyId/cost-centers`
+
+La edición requiere `expectedVersion` y devuelve `RESOURCE_MODIFIED` con HTTP 409 cuando la información cambió desde su lectura. Los cambios de trabajadores declarados o clase de riesgo generan un `AuditLog` y solo afectan la clasificación de auditorías futuras.
+
+Los logos de desarrollo se guardan mediante una abstracción de almacenamiento local. La ruta se configura con `LOCAL_STORAGE_ROOT` y, por defecto, usa `apps/api/storage`. Se aceptan JPG, JPEG, PNG y WEBP hasta 10 MB. No se integra almacenamiento en la nube en esta versión.
+
 Los tests del backend se separan en:
 
 ```bash
@@ -124,4 +149,4 @@ npm run test:integration -w @gestor-sgsst/api
 
 ## Alcance actual
 
-El repositorio contiene infraestructura, datos de desarrollo, autenticación, sesiones, RBAC y autorización multiempresa. Aún no implementa módulos funcionales de empleados, documentos, auditorías, normativa, dashboard, notificaciones, recuperación de contraseña, integraciones con IA ni microservicios.
+El repositorio contiene infraestructura, datos de desarrollo, autenticación, sesiones, RBAC, autorización multiempresa, onboarding empresarial, clasificación normativa y catálogos empresariales básicos. Aún no implementa módulos funcionales de empleados, soportes, auditorías, evaluación PHVA, evidencias, dashboard, notificaciones, recuperación de contraseña, integraciones con IA ni microservicios.

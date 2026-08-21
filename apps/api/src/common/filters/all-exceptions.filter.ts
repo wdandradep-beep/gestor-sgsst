@@ -79,6 +79,14 @@ export class AllExceptionsFilter implements ExceptionFilter {
       };
     }
 
+    if (status === HttpStatus.PAYLOAD_TOO_LARGE) {
+      return {
+        code: 'FILE_TOO_LARGE',
+        message: 'El archivo supera el tamaño máximo permitido de 10 MB.',
+        details: {},
+      };
+    }
+
     return {
       code: `HTTP_${status}`,
       message: 'No fue posible completar la solicitud.',

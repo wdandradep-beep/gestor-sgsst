@@ -19,6 +19,7 @@ export interface AuthenticatedUser {
   lastName: string;
   email: string;
   status: string;
+  registrationIntent: string | null;
   profile: {
     phone: string | null;
     profession: string | null;
@@ -39,4 +40,3 @@ export interface AccessTokenPayload {
   sid: string;
   type: 'access';
 }
-

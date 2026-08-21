@@ -92,6 +92,7 @@ export class AuthContextService {
       lastName: user.lastName,
       email: user.email,
       status: user.status,
+      registrationIntent: user.registrationIntent,
       profile: user.profile
         ? {
             phone: user.profile.phone,
@@ -118,4 +119,3 @@ export class AuthContextService {
     );
   }
 }
-

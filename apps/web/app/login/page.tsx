@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { FormEvent, useState } from 'react';
 
 import { AuthShell } from '../components/auth-shell';
@@ -13,6 +14,7 @@ interface ApiError {
 }
 
 export default function LoginPage() {
+  const router = useRouter();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
@@ -47,6 +49,21 @@ export default function LoginPage() {
       }
       setMessageTone('success');
       setMessage('Sesión iniciada correctamente. Tu acceso está listo.');
+      const meResponse = await fetch(`${apiUrl}/api/v1/auth/me`, {
+        headers: { Authorization: `Bearer ${data.accessToken}` },
+      });
+      if (meResponse.ok) {
+        const me = (await meResponse.json()) as {
+          registrationIntent?: string;
+          authorizedCompanies?: Array<{ id: string }>;
+        };
+        if (me.authorizedCompanies?.length) {
+          sessionStorage.setItem('gestor.companyId', me.authorizedCompanies[0].id);
+          router.push('/app/empresa');
+        } else if (me.registrationIntent === 'COMPANY_MANAGER') {
+          router.push('/onboarding/empresa');
+        }
+      }
     } catch {
       setMessageTone('error');
       setMessage('No pudimos conectar con el servicio. Intenta nuevamente.');
@@ -110,4 +127,3 @@ export default function LoginPage() {
     </AuthShell>
   );
 }
-
