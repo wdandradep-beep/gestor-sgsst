@@ -82,8 +82,10 @@ export class NormativeCatalogService {
   async resolveCatalog({
     normVersionId,
     applicabilityProfileCode,
-  }: ResolveCatalogInput): Promise<NormCatalogDto> {
-    const version = await this.prisma.normVersion.findUnique({
+  }: ResolveCatalogInput,
+  client: Prisma.TransactionClient | PrismaService = this.prisma,
+  ): Promise<NormCatalogDto> {
+    const version = await client.normVersion.findUnique({
       where: { id: normVersionId },
       include: {
         norm: true,
@@ -101,7 +103,7 @@ export class NormativeCatalogService {
     if (!version || !version.norm.active || version.norm.deletedAt) this.throwVersionNotFound();
 
     const profile = applicabilityProfileCode
-      ? await this.prisma.applicabilityProfile.findFirst({
+      ? await client.applicabilityProfile.findFirst({
           where: {
             normVersionId,
             code: applicabilityProfileCode,
@@ -300,4 +302,3 @@ export class NormativeCatalogService {
     );
   }
 }
-

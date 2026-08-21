@@ -53,6 +53,34 @@ export class StorageService {
     };
   }
 
+  async saveAuditEvidence(
+    companyId: string,
+    auditId: string,
+    auditItemId: string,
+    file: Express.Multer.File,
+  ) {
+    const extension = this.extensionFor(file.mimetype);
+    const storageKey = path.posix.join(
+      'companies',
+      companyId,
+      'audits',
+      auditId,
+      'items',
+      auditItemId,
+      'evidence',
+      `${randomUUID()}.${extension}`,
+    );
+    const absolutePath = this.absolutePath(storageKey);
+
+    await mkdir(path.dirname(absolutePath), { recursive: true });
+    await writeFile(absolutePath, file.buffer, { flag: 'wx' });
+
+    return {
+      storageKey,
+      sha256: createHash('sha256').update(file.buffer).digest('hex'),
+    };
+  }
+
   absolutePath(storageKey: string): string {
     const resolved = path.resolve(this.root, storageKey);
     const relative = path.relative(this.root, resolved);

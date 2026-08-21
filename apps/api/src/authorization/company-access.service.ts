@@ -1,4 +1,5 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 
 import { AppException } from '../common/errors/app.exception';
 import { PrismaService } from '../prisma/prisma.service';
@@ -11,8 +12,9 @@ export class CompanyAccessService {
     userId: string,
     companyId: string,
     requiredPermission = 'COMPANY_VIEW',
+    client: Prisma.TransactionClient | PrismaService = this.prisma,
   ) {
-    const globalAssignment = await this.prisma.userRoleAssignment.findFirst({
+    const globalAssignment = await client.userRoleAssignment.findFirst({
       where: {
         userId,
         companyId: null,
@@ -28,7 +30,7 @@ export class CompanyAccessService {
       select: { id: true },
     });
 
-    const company = await this.prisma.company.findFirst({
+    const company = await client.company.findFirst({
       where: {
         id: companyId,
         active: true,
@@ -65,4 +67,3 @@ export class CompanyAccessService {
     return company;
   }
 }
-

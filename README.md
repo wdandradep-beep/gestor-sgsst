@@ -78,6 +78,10 @@ Rutas empresariales disponibles:
 - `http://localhost:3000/app/empleados/nuevo`
 - `http://localhost:3000/app/empleados/:employeeId`
 - `http://localhost:3000/app/normativa`
+- `http://localhost:3000/app/auditorias`
+- `http://localhost:3000/app/auditorias/nueva`
+- `http://localhost:3000/app/auditorias/:auditId`
+- `http://localhost:3000/app/auditorias/:auditId/evaluacion`
 
 ## Comandos
 
@@ -189,6 +193,30 @@ Endpoints principales:
 
 La consulta contextual por empresa no acepta un perfil decidido por el cliente: valida el alcance empresarial, toma trabajadores y riesgo de la empresa, clasifica con las reglas activas y resuelve la versión asociada. La pantalla `/app/normativa` muestra las cuatro tarjetas PHVA, secciones no vacías, acordeones múltiples, filtro por ciclo y búsqueda. Cuando se usa el fixture técnico, la interfaz lo advierte expresamente como contenido no regulatorio.
 
+## Auditorías y evaluación PHVA
+
+Cada auditoría se crea transaccionalmente con una copia inmutable de la empresa, clasificación, versión, perfil e ítems normativos aplicables en ese momento. Los cambios futuros en trabajadores, riesgo o catálogo no reescriben ese snapshot. La creación no exige Auditor; la asignación operativa se administra después y conserva su historial.
+
+Endpoints principales:
+
+- `GET|POST /api/v1/audits`
+- `GET /api/v1/audits/:auditId`
+- `GET /api/v1/audits/:auditId/eligible-auditors`
+- `POST|DELETE /api/v1/audits/:auditId/assignments[/:assignmentId]`
+- `POST /api/v1/audits/:auditId/transitions`
+- `GET /api/v1/audits/:auditId/evaluation`
+- `PATCH /api/v1/audits/:auditId/items/:auditItemId/response`
+- `GET /api/v1/audits/:auditId/items/:auditItemId/responses`
+- `POST /api/v1/audits/:auditId/items/:auditItemId/reviews`
+- `POST /api/v1/audits/:auditId/request-review`
+- `GET|POST /api/v1/audits/:auditId/items/:auditItemId/evidence`
+- `GET /api/v1/audits/:auditId/items/:auditItemId/evidence/:evidenceId/download`
+- `POST /api/v1/audits/:auditId/items/:auditItemId/evidence/:evidenceId/archive`
+
+Las respuestas y revisiones son append-only: cada cambio crea una versión nueva y nunca sobrescribe el historial. Las mutaciones de `Audit` y `AuditItem` usan `rowVersion`. El Auditor solo opera auditorías con asignación activa; el Supervisor administra y revisa las de su empresa; únicamente el Administrador puede reabrir una auditoría finalizada con motivo.
+
+El scoring V1 usa `Prisma.Decimal`: `COMPLIES` obtiene el peso snapshot, `NON_COMPLIES` obtiene cero y `NOT_APPLICABLE` sale del denominador. Mientras existan pendientes no se presenta score definitivo. Es un indicador técnico y no se presenta como certificación ni calificación legal. Las evidencias aceptan PDF, JPG, JPEG, PNG y WEBP hasta 10 MB y usan `StorageService` local.
+
 ## Alcance actual
 
-El repositorio contiene infraestructura, datos de desarrollo, autenticación, sesiones, RBAC, autorización multiempresa, onboarding empresarial, clasificación normativa, catálogos empresariales, empleados con privacidad y soportes, y el motor versionado de consulta normativa PHVA. Aún no implementa auditorías funcionales, respuestas o revisiones de auditoría, evaluación/scoring PHVA, evidencias de auditoría, dashboard completo, notificaciones, recuperación de contraseña, integraciones con IA ni microservicios.
+El repositorio contiene infraestructura, datos de desarrollo, autenticación, sesiones, RBAC, autorización multiempresa, onboarding empresarial, clasificación normativa, catálogos empresariales, empleados con privacidad y soportes, motor normativo versionado y el flujo de auditorías con snapshot, asignación, evaluación, revisión, scoring y evidencias. Aún no implementa dashboard funcional, acciones de mejora de Fase 8, notificaciones, recuperación de contraseña, integraciones con IA ni microservicios.

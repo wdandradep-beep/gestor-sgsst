@@ -42,6 +42,7 @@ export function PrivateShell({
           <Link href="/app/empresa">Empresa</Link>
           <Link href="/app/empleados">Empleados</Link>
           <Link href="/app/normativa">Normativa</Link>
+          <Link href="/app/auditorias">Auditorías</Link>
           <button onClick={logout} type="button">Cerrar sesión</button>
         </nav>
       </header>

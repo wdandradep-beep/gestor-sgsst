@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 
 import { AdminModule } from './admin/admin.module';
+import { AuditsModule } from './audits/audits.module';
 import { AuthGuard } from './auth/auth.guard';
 import { AuthModule } from './auth/auth.module';
 import { AuthorizationModule } from './authorization/authorization.module';
@@ -23,6 +24,7 @@ import { PrismaModule } from './prisma/prisma.module';
     CompanyCatalogsModule,
     CompaniesModule,
     EmployeesModule,
+    AuditsModule,
     AdminModule,
     OnboardingModule,
     NormativeModule,

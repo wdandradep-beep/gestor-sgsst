@@ -13,8 +13,11 @@ export interface NormativeIntegrityIssue {
 export class NormativeIntegrityService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async validateVersion(normVersionId: string) {
-    const version = await this.prisma.normVersion.findUnique({
+  async validateVersion(
+    normVersionId: string,
+    client: Prisma.TransactionClient | PrismaService = this.prisma,
+  ) {
+    const version = await client.normVersion.findUnique({
       where: { id: normVersionId },
       include: {
         phvaCycles: true,
