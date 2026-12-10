@@ -4,6 +4,8 @@ import {
   AuditStatus,
   EmployeeRegistrationStatus,
   EmploymentStatus,
+  LaborNoveltyStatus,
+  LaborNoveltyType,
   NormVersionStatus,
   PersonType,
   PrismaClient,
@@ -701,6 +703,81 @@ async function main(): Promise<void> {
         employees.push(saved);
       }
 
+      const noveltySeeds = [
+        {
+          key: 'incapacity-1',
+          employeeIndex: 0,
+          type: LaborNoveltyType.INCAPACITY,
+          status: LaborNoveltyStatus.COMPLETED,
+          startOffset: -45,
+          endOffset: -40,
+          observations: 'Registro demostrativo para seguimiento laboral.',
+          incapacityOrigin: 'Enfermedad común',
+          issuingEntity: 'Entidad demo',
+          authorizedDays: 5,
+        },
+        {
+          key: 'vacation-1',
+          employeeIndex: 1,
+          type: LaborNoveltyType.VACATION,
+          status: LaborNoveltyStatus.IN_PROGRESS,
+          startOffset: -2,
+          endOffset: 5,
+          observations: 'Periodo programado de demostración.',
+        },
+        {
+          key: 'accident-1',
+          employeeIndex: 3,
+          type: LaborNoveltyType.ACCIDENT,
+          status: LaborNoveltyStatus.COMPLETED,
+          startOffset: -90,
+          endOffset: -89,
+          observations: 'Registro demostrativo sin consecuencias legales.',
+          accidentDetails: 'Descripción ficticia de evento laboral para pruebas.',
+        },
+      ] as const;
+      const laborNoveltyIds: string[] = [];
+
+      for (const novelty of noveltySeeds) {
+        const employee = employees[novelty.employeeIndex];
+        if (!employee) throw new Error(`Empleado demo no encontrado para ${novelty.key}.`);
+        const id = stableUuid(`labor-novelty:${novelty.key}`);
+        await tx.employeeLaborNovelty.upsert({
+          where: { id },
+          update: {
+            companyId: company.id,
+            employeeId: employee.id,
+            type: novelty.type,
+            status: novelty.status,
+            startDate: dayOffset(novelty.startOffset),
+            endDate: dayOffset(novelty.endOffset),
+            observations: novelty.observations,
+            incapacityOrigin: 'incapacityOrigin' in novelty ? novelty.incapacityOrigin : null,
+            issuingEntity: 'issuingEntity' in novelty ? novelty.issuingEntity : null,
+            authorizedDays: 'authorizedDays' in novelty ? novelty.authorizedDays : null,
+            accidentDetails: 'accidentDetails' in novelty ? novelty.accidentDetails : null,
+            createdBy: supervisor.id,
+            deletedAt: null,
+          },
+          create: {
+            id,
+            companyId: company.id,
+            employeeId: employee.id,
+            type: novelty.type,
+            status: novelty.status,
+            startDate: dayOffset(novelty.startOffset),
+            endDate: dayOffset(novelty.endOffset),
+            observations: novelty.observations,
+            incapacityOrigin: 'incapacityOrigin' in novelty ? novelty.incapacityOrigin : null,
+            issuingEntity: 'issuingEntity' in novelty ? novelty.issuingEntity : null,
+            authorizedDays: 'authorizedDays' in novelty ? novelty.authorizedDays : null,
+            accidentDetails: 'accidentDetails' in novelty ? novelty.accidentDetails : null,
+            createdBy: supervisor.id,
+          },
+        });
+        laborNoveltyIds.push(id);
+      }
+
       const documentSeeds = [
         ['certificado-vigente-1.pdf', 0, 'Certificado', 365],
         ['soporte-vigente-2.pdf', 1, 'Soporte laboral', 180],
@@ -1089,6 +1166,7 @@ async function main(): Promise<void> {
               },
             }),
           },
+          laborNovelties: await tx.employeeLaborNovelty.count({ where: { id: { in: laborNoveltyIds } } }),
           files: await tx.file.count({ where: { id: { in: demoFileIds } } }),
           documents: {
             total: await tx.employeeDocument.count({ where: { fileId: { in: demoFileIds } } }),

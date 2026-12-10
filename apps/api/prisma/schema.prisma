@@ -34,6 +34,21 @@ enum EmploymentStatus {
   INACTIVE
 }
 
+enum LaborNoveltyType {
+  INCAPACITY
+  ACCIDENT
+  VACATION
+  LEAVE
+  ABSENCE
+}
+
+enum LaborNoveltyStatus {
+  REGISTERED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
 enum HealthConditionStatus {
   NO
   YES
@@ -114,6 +129,7 @@ model User {
   employeesFinalized         Employee[] @relation("EmployeeFinalizedBy")
   employeeStatusChanges      EmployeeStatusHistory[]
   employeeChangeSets         EmployeeChangeSet[]
+  laborNoveltiesCreated      EmployeeLaborNovelty[] @relation("LaborNoveltyCreatedBy")
   filesUploaded              File[]
   employeeDocumentsUploaded  EmployeeDocument[] @relation("EmployeeDocumentUploadedBy")
   employeeDocumentsArchived  EmployeeDocument[] @relation("EmployeeDocumentArchivedBy")
@@ -266,6 +282,7 @@ model Company {
   positions             CompanyPosition[]
   costCenters           CompanyCostCenter[]
   employees             Employee[]
+  laborNovelties        EmployeeLaborNovelty[]
   employeeDocuments     EmployeeDocument[]
   documentAccessGrants  EmployeeDocumentAccessGrant[]
   audits                Audit[]
@@ -389,6 +406,7 @@ model Employee {
   statusHistory EmployeeStatusHistory[]
   changeSets     EmployeeChangeSet[]
   documents      EmployeeDocument[]
+  laborNovelties EmployeeLaborNovelty[]
 
   @@unique([companyId, documentType, documentNormalized], map: "employees_company_document_key")
   @@index([companyId, employmentStatus, deletedAt], map: "employees_company_status_idx")
@@ -429,6 +447,35 @@ model EmployeeStatusHistory {
 
   @@index([employeeId, createdAt], map: "employee_status_history_employee_created_idx")
   @@map("employee_status_history")
+}
+
+model EmployeeLaborNovelty {
+  id               String             @id @default(uuid()) @db.Uuid
+  companyId        String             @map("company_id") @db.Uuid
+  employeeId       String             @map("employee_id") @db.Uuid
+  type             LaborNoveltyType
+  status           LaborNoveltyStatus @default(REGISTERED)
+  startDate        DateTime           @map("start_date") @db.Date
+  endDate          DateTime?          @map("end_date") @db.Date
+  observations     String?            @db.Text
+  incapacityOrigin String?            @map("incapacity_origin") @db.VarChar(150)
+  issuingEntity    String?            @map("issuing_entity") @db.VarChar(150)
+  authorizedDays   Int?               @map("authorized_days") @db.SmallInt
+  accidentDetails  String?            @map("accident_details") @db.Text
+  rowVersion       Int                @default(1) @map("row_version")
+  createdBy        String             @map("created_by") @db.Uuid
+  createdAt        DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt        DateTime?          @map("deleted_at") @db.Timestamptz(3)
+
+  company  Company  @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+  creator  User     @relation("LaborNoveltyCreatedBy", fields: [createdBy], references: [id], onDelete: Restrict)
+
+  @@index([companyId, type, status], map: "employee_labor_novelties_company_type_status_idx")
+  @@index([employeeId, startDate], map: "employee_labor_novelties_employee_start_idx")
+  @@index([companyId, deletedAt], map: "employee_labor_novelties_company_deleted_idx")
+  @@map("employee_labor_novelties")
 }
 
 model EmployeeChangeSet {

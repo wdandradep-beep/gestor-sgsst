@@ -2,10 +2,7 @@
 
 Gestor SG-SST es una aplicación web para gestionar información empresarial y apoyar procesos del Sistema de Gestión de Seguridad y Salud en el Trabajo. El proyecto está organizado como un monorepo TypeScript con una aplicación web Next.js, una API NestJS y PostgreSQL administrado mediante Prisma.
 
-El alcance implementado llega hasta la **Fase 7**: autenticación, autorización, empresa, empleados, documentos, privacidad, catálogo normativo técnico y flujo completo de auditorías con evaluación PHVA, revisión y scoring. La **Fase 8 es la siguiente fase y todavía no está implementada**.
-
-> [!IMPORTANT]
-> El catálogo regulatorio oficial de la Resolución 0312 de 2019 todavía está pendiente de carga desde una fuente oficial verificada. El catálogo utilizado actualmente para desarrollo y pruebas es un fixture técnico marcado **NO OFICIAL**. Sus ítems no deben presentarse como contenido normativo oficial.
+El alcance implementado llega hasta la **Fase 7**: autenticación, autorización, empresa, empleados, documentos, privacidad, catálogo normativo técnico, auditorías con evaluación PHVA y gestión de novedades laborales para apoyar procesos de nómina. La **Fase 8 es la siguiente fase y todavía no está implementada**.
 
 ## Estado actual
 
@@ -18,7 +15,7 @@ El alcance implementado llega hasta la **Fase 7**: autenticación, autorización
 - Fase 7 — Auditorías, snapshot, evaluación, evidencias, revisión y scoring: completada y validada.
 - Próxima fase: **Fase 8**, no implementada.
 
-Al cierre de Fase 7 pasan 3 pruebas unitarias y 96 pruebas de integración: **99 pruebas en total**. El flujo también fue validado visualmente con la secuencia Supervisor → Auditor → Supervisor → Administrador.
+Al cierre de Fase 7 y la extensión de novedades laborales pasan 3 pruebas unitarias y 101 pruebas de integración: **104 pruebas en total**. El flujo también fue validado visualmente con la secuencia Supervisor → Auditor → Supervisor → Administrador.
 
 ## Stack tecnológico
 
@@ -250,6 +247,8 @@ El último comando abre Prisma Studio usando la configuración del workspace de 
 - Soportes documentales con vigencias vigente, por vencer y vencido.
 - Validación de extensión, MIME, firma y límite de 10 MB.
 - Descarga autorizada, archivo lógico y autorizaciones temporales de acceso.
+- Registro y consulta de novedades laborales (incapacidades, accidentes, vacaciones, licencias y ausencias) como insumo para una futura gestión de nómina.
+- Las novedades conservan fechas, estados, observaciones y datos complementarios para apoyar la gestión laboral y la trazabilidad de los procesos de nómina.
 
 ### Motor normativo y catálogo PHVA
 
@@ -369,6 +368,8 @@ Todos los endpoints usan el prefijo /api/v1.
 - POST /employees/:employeeId/finalize
 - POST /employees/:employeeId/status
 - GET /employees/:employeeId/history
+- GET|POST /employees/:employeeId/labor-novelties
+- PATCH /employees/:employeeId/labor-novelties/:noveltyId
 - GET|PUT /employees/:employeeId/private-health
 - PATCH /admin/employees/:employeeId
 - GET|POST /employees/:employeeId/documents

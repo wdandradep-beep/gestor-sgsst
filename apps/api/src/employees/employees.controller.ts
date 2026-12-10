@@ -29,9 +29,11 @@ import {
   RevokeDocumentGrantDto,
 } from './dto/employee-document.dto';
 import { EmployeeQueryDto } from './dto/employee-query.dto';
+import { CreateLaborNoveltyDto, UpdateLaborNoveltyDto } from './dto/labor-novelty.dto';
 import { UpdatePrivateHealthDto } from './dto/private-health.dto';
 import { EmployeeDocumentsService } from './employee-documents.service';
 import { EmployeesService } from './employees.service';
+import { LaborNoveltiesService } from './labor-novelties.service';
 import { PrivateHealthService } from './private-health.service';
 
 @Controller('employees')
@@ -40,6 +42,7 @@ export class EmployeesController {
     private readonly employees: EmployeesService,
     private readonly health: PrivateHealthService,
     private readonly documents: EmployeeDocumentsService,
+    private readonly novelties: LaborNoveltiesService,
   ) {}
 
   @Get()
@@ -100,6 +103,36 @@ export class EmployeesController {
     @CurrentUser() user: AuthenticatedUser,
   ) {
     return this.employees.history(employeeId, user);
+  }
+
+  @Get(':employeeId/labor-novelties')
+  @RequirePermissions('EMPLOYEE_VIEW')
+  laborNovelties(
+    @Param('employeeId', new ParseUUIDPipe({ version: '4' })) employeeId: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.novelties.list(employeeId, user);
+  }
+
+  @Post(':employeeId/labor-novelties')
+  @RequirePermissions('EMPLOYEE_MANAGE')
+  createLaborNovelty(
+    @Param('employeeId', new ParseUUIDPipe({ version: '4' })) employeeId: string,
+    @Body() dto: CreateLaborNoveltyDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.novelties.create(employeeId, dto, user);
+  }
+
+  @Patch(':employeeId/labor-novelties/:noveltyId')
+  @RequirePermissions('EMPLOYEE_MANAGE')
+  updateLaborNovelty(
+    @Param('employeeId', new ParseUUIDPipe({ version: '4' })) employeeId: string,
+    @Param('noveltyId', new ParseUUIDPipe({ version: '4' })) noveltyId: string,
+    @Body() dto: UpdateLaborNoveltyDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.novelties.update(employeeId, noveltyId, dto, user);
   }
 
   @Get(':employeeId/private-health')

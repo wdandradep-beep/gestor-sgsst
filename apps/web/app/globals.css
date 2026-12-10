@@ -1758,6 +1758,36 @@ a {
 .locked-copy { color: var(--slate-500); font-size: 13px; }
 
 .documents-layout { display: grid; gap: 18px; }
+.novelties-layout { display: grid; gap: 18px; }
+.novelty-form,
+.novelty-list {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-items: end;
+  gap: 16px;
+  border: 1px solid var(--slate-200);
+  border-radius: 18px;
+  padding: 24px;
+  background: white;
+}
+.novelty-form__intro,
+.novelty-list .info-card__heading,
+.novelty-list .novelty-row,
+.novelty-list .empty-state { grid-column: 1 / -1; }
+.novelty-form__intro h2,
+.novelty-list h2 { margin: 0; color: var(--navy-900); font-size: 19px; }
+.novelty-form__intro p,
+.novelty-list .info-card__heading p { margin: 6px 0 0; color: var(--slate-500); font-size: 12px; }
+.novelty-form input,
+.novelty-form select,
+.novelty-form textarea { width: 100%; border: 1px solid var(--slate-200); border-radius: 10px; padding: 11px 12px; background: white; }
+.novelty-form .primary-button { min-height: 44px; }
+.novelty-row { border-bottom: 1px solid #edf1f4; padding: 15px 0; }
+.novelty-row:last-child { border-bottom: 0; padding-bottom: 0; }
+.novelty-row__title { display: flex; align-items: center; gap: 10px; }
+.novelty-row strong { color: var(--navy-900); font-size: 13px; }
+.novelty-row p { margin: 5px 0; color: var(--slate-500); font-size: 12px; }
+.novelty-row small { color: #81919d; font-size: 11px; }
 .document-upload,
 .document-list,
 .history-list {
@@ -1799,6 +1829,8 @@ a {
   .employee-hero-actions { justify-content: flex-start; }
   .details-grid--three { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .document-upload { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .novelty-form,
+  .novelty-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .document-row { grid-template-columns: auto 1fr; }
   .document-row > .document-status,
   .document-row > .document-actions { grid-column: 2; }
@@ -1808,5 +1840,7 @@ a {
   .details-grid--three,
   .health-form,
   .document-upload { grid-template-columns: 1fr; }
+  .novelty-form,
+  .novelty-list { grid-template-columns: 1fr; }
   .document-upload > div:first-child { grid-column: auto; }
 }

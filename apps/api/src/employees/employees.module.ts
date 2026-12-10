@@ -8,11 +8,12 @@ import { EmployeeDocumentsService } from './employee-documents.service';
 import { EmployeesController } from './employees.controller';
 import { EmployeesService } from './employees.service';
 import { PrivateHealthService } from './private-health.service';
+import { LaborNoveltiesService } from './labor-novelties.service';
 
 @Module({
   imports: [AuthorizationModule, EncryptionModule, StorageModule],
   controllers: [EmployeesController, AdminEmployeesController],
-  providers: [EmployeesService, PrivateHealthService, EmployeeDocumentsService],
+  providers: [EmployeesService, PrivateHealthService, EmployeeDocumentsService, LaborNoveltiesService],
   exports: [EmployeesService],
 })
 export class EmployeesModule {}
